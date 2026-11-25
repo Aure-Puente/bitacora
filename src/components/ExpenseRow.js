@@ -13,11 +13,19 @@ export default function ExpenseRow({ expense, onPress }) {
   const { membersById, currency } = useTrip();
   const category = categoryById(expense.category);
   const payer = membersById[expense.paidBy];
+  const details = [
+    `Pagó ${payer ? payer.displayName : 'alguien'}`,
+    formatDate(expense.date),
+    expense.currency ? formatMoney(expense.originalAmount, expense.currency) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <List.Item
       title={expense.description}
-      description={`Pagó ${payer ? payer.displayName : 'alguien'} · ${formatDate(expense.date)}`}
+      description={details}
+      descriptionNumberOfLines={2}
       left={(props) => <List.Icon {...props} icon={category.icon} />}
       right={() => (
         <View style={styles.right}>

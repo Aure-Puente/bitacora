@@ -8,7 +8,9 @@ import { useAuth } from '../context/AuthContext';
 import { useTrip } from '../context/TripContext';
 import { createPlan } from '../services/planService';
 import { friendlyError } from '../utils/firebaseErrors';
-import { formatMoney, parseAmount } from '../utils/money';
+import { installmentAmounts } from '../utils/installments';
+import { formatCents, parseAmount } from '../utils/money';
+import { splitCents, toCents } from '../utils/settle';
 
 // Plan de cuotas: quien pagó (por ej. Valentín los vuelos) y cuánto le devuelve cada uno, en N cuotas.
 export default function CrearCuotasScreen({ navigation }) {
@@ -35,7 +37,9 @@ export default function CrearCuotasScreen({ navigation }) {
   const installments = parseInt(installmentsText, 10);
   const validTotal = Number.isFinite(total) && total > 0;
   const validInstallments = Number.isInteger(installments) && installments >= 1 && installments <= 60;
-  const share = validTotal && ids.length ? Math.round((total / ids.length) * 100) / 100 : 0;
+  // En centavos: la suma da siempre el total (los sueltos quedan a cargo de quien pagó, que va primero).
+  const shares = validTotal ? splitCents(toCents(total), ids) : {};
+  const share = shares[debtorIds[0]] || 0;
 
   const toggleParticipant = (id) => {
     if (id === creditorId) return;
@@ -71,7 +75,7 @@ export default function CrearCuotasScreen({ navigation }) {
         totalAmount: total,
         installments,
         creditorId,
-        debtors: debtorIds.map((uid) => ({ uid, owed: share })),
+        debtors: debtorIds.map((uid) => ({ uid, owed: shares[uid] / 100 })),
         createdBy: user.uid,
       });
       navigation.goBack();
@@ -145,8 +149,9 @@ export default function CrearCuotasScreen({ navigation }) {
         <Card style={{ marginTop: 8, backgroundColor: theme.colors.primaryContainer }}>
           <Card.Content>
             <Text variant="titleSmall" style={{ color: theme.colors.onPrimaryContainer }}>
-              Cada uno que devuelve paga {formatMoney(share, currency)} en {installments} cuotas de{' '}
-              {formatMoney(share / installments, currency)}.
+              Cada uno que devuelve paga {formatCents(share, currency)} en{' '}
+              {installments === 1 ? '1 cuota' : `${installments} cuotas`} de{' '}
+              {formatCents(installmentAmounts(share, installments)[0], currency)}.
             </Text>
           </Card.Content>
         </Card>

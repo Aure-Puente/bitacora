@@ -90,7 +90,7 @@ src/
   screens/                  SplashScreen, LoginScreen, RegistroScreen, ViajesScreen,
                             CrearViajeScreen, UnirseViajeScreen, InicioScreen, GastosScreen,
                             AgregarGastoScreen, SaldosScreen, CuotasScreen, CrearCuotasScreen,
-                            AjustesScreen, DineroScreen (Gastos, Saldos y Cuotas),
+                            AjustesScreen, DineroScreen (Gastos, Saldos, Cuotas y Gráficos),
                             PlanScreen (ItinerarioScreen, VotacionesScreen, EquipajeScreen,
                             TareasScreen), AgregarActividadScreen, CrearVotacionScreen,
                             AgregarTareaScreen, ReservasScreen (ListaReservasScreen,
@@ -99,13 +99,15 @@ src/
   components/               Countdown, InstallmentBar, PlanCard (cuotas), ExpenseRow, DateTimeField,
                             TimeField, SelectorChips, DraggableList, ActivityCard, PollCard, BookingCard,
                             FileRow, StorageImage, ZoomableImage, SourceDialog, AvatarPicker, MemberChip,
-                            ConnectionBar, UpdateNotice, UnconfirmedExpenses, ...
+                            ConnectionBar, UpdateNotice, UnconfirmedExpenses,
+                            SplitEditor, BudgetCard, BarList, DayColumns, ...
   constants/                categorías de gastos, estados de actividad, tipos de reserva, plantillas de equipaje
   hooks/                    useCountdown, usePlans, usePlanPayments (cuotas), useTripCollection,
                             useActivities, usePolls, useChecklist, useTasks, useBookings, useContacts,
                             useFiles, useLocalFile
   theme/                    colores, tema de Paper (claro/oscuro + override por viaje), temas de viaje
-  utils/                    settle (algoritmo de saldos), money, dates, itinerary, reorder, polls,
+  utils/                    settle (algoritmo de saldos), split, currency,
+                            budget, installments, stats, money, dates, itinerary, reorder, polls,
                             checklist, tasks, bookings, files, downloads, writeTracker, expenseBackup, firebaseErrors, ...
 tests/                      pruebas de src/utils con node
 ```
@@ -128,9 +130,13 @@ tests/                      pruebas de src/utils con node
 - **Álbum:** fotos de hasta 4096 px más una miniatura, con link opcional a Drive o Google Photos. "Guardar todas" las copia a una carpeta del celular. Al convertirlas a JPEG se descartan datos ocultos, como la ubicación.
 - **Archivos en el celular:** se bajan a la caché de la app y se borran al cerrar sesión. Los links de descarga no se guardan, salvo el de la foto de perfil.
 - **Perfil:** foto y nombre, editables en Ajustes → tu tarjeta. Se copian a tu ficha de cada viaje.
-- **Gastos:** descripción, monto, quién pagó, entre quiénes se divide (partes iguales), categoría y fecha.
+- **Gastos:** descripción, monto, quién pagó, entre quiénes se divide, categoría y fecha.
+- **División:** en partes iguales, por porcentaje o por montos. Lo que le toca a cada uno se guarda en centavos (`shares`) y siempre suma el total; si no sumara, se usan partes iguales. "Todos" son los integrantes de ese momento: quien se suma después no paga gastos anteriores.
+- **Otra moneda:** el gasto se convierte con una cotización manual (queda propuesta la última) y se guarda en la moneda del viaje, junto con el monto original.
+- **Presupuesto:** total del viaje, lo define cualquier integrante. Avisa al cruzar el 80 % y al pasarse.
+- **Gráficos:** por categoría, por persona (lo que le toca o lo que pagó) y por día. Son vistas comunes, sin librerías.
 - **Saldos:** saldo neto por persona y la lista **mínima de transferencias** para dejar todo en cero. "Marcar como pagado" registra el pago y recalcula. Todo se calcula en centavos para evitar errores de redondeo.
-- **Cuotas:** alguien pagó por todos (ej. Valentín los vuelos). Se crea un plan (total, cantidad de cuotas, participantes) y cada deudor tiene su barra de progreso. El deudor toca **"Pagué una cuota"** → queda *pendiente* (color de acento) → quien cobró toca **OK** y pasa a *confirmada*. Las reglas de Firestore impiden que alguien confirme sus propias cuotas.
+- **Cuotas:** los montos se calculan en centavos y los sueltos van en las primeras cuotas. Alguien pagó por todos (ej. Valentín los vuelos). Se crea un plan (total, cantidad de cuotas, participantes) y cada deudor tiene su barra de progreso. El deudor toca **"Pagué una cuota"** → queda *pendiente* (color de acento) → quien cobró toca **OK** y pasa a *confirmada*. Las reglas de Firestore impiden que alguien confirme sus propias cuotas.
 
 ## Sin conexión
 
@@ -148,10 +154,12 @@ users/{uid}                        perfil básico
 tripCodes/{CÓDIGO}                 { tripId, ownerId }  (solo lectura exacta, no se puede listar)
 trips/{tripId}                     { name, destination, emoji, theme{primary,accent}, currency,
                                      departureAt, returnAt, ownerId, memberIds[], code,
-                                     departureBookingId?, albumUrl? }
+                                     departureBookingId?, albumUrl?, budget? }
   members/{uid}                    { displayName, email, color, photoURL }
   expenses/{id}                    { description, amount, paidBy, splitBetween[], category, date,
-                                     receiptId | null, writeId }
+                                     receiptId | null, writeId,
+                                     splitMode: 'equal' | 'percent' | 'exact', splitInput{uid}, shares{uid: centavos},
+                                     currency, originalAmount, rate }
   settlements/{id}                 { from, to, amount, date }
   plans/{id}                       { title, totalAmount, installments, creditorId, debtors[{uid,owed}] }
     payments/{id}                  { debtorId, status: 'pending' | 'confirmed' }
@@ -188,4 +196,4 @@ avatars/{uid}/{fecha}.jpg                                      fotos de perfil
 
 ## Ideas para las próximas versiones
 
-División por porcentajes o montos exactos, gráficos de gastos, y resumen final del viaje.
+Notificaciones, clima, diario del viaje, resumen final en PDF, tipografía Fraunces, fondo común y archivo de viajes.

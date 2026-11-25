@@ -5,12 +5,14 @@ import { useTheme } from 'react-native-paper';
 import SelectorChips from '../components/SelectorChips';
 import CuotasScreen from './CuotasScreen';
 import GastosScreen from './GastosScreen';
+import GraficosScreen from './GraficosScreen';
 import SaldosScreen from './SaldosScreen';
 
 const SECTIONS = [
   { value: 'gastos', label: 'Gastos', icon: 'wallet-outline', Screen: GastosScreen },
   { value: 'saldos', label: 'Saldos', icon: 'scale-balance', Screen: SaldosScreen },
   { value: 'cuotas', label: 'Cuotas', icon: 'airplane', Screen: CuotasScreen },
+  { value: 'graficos', label: 'Gráficos', icon: 'chart-bar', Screen: GraficosScreen },
 ];
 
 // Pestaña Dinero. Con params.seccion se abre directo en una sección.

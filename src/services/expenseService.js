@@ -58,7 +58,17 @@ async function writeEntry(uid, entry, keep = false) {
 export async function saveExpense(
   tripId,
   user,
-  { description, amount, paidBy, splitBetween, category, date, receiptId },
+  {
+    description,
+    amount,
+    paidBy,
+    splitBetween,
+    category,
+    date,
+    receiptId,
+    split = {}, // { mode, input, shares } si no es en partes iguales
+    foreign = {}, // { currency, originalAmount, rate } si se pagó en otra moneda
+  },
   id
 ) {
   const entry = {
@@ -74,6 +84,12 @@ export async function saveExpense(
       category,
       date: date.toISOString(),
       receiptId: receiptId || null, // foto del ticket (trips/{id}/files)
+      splitMode: split.mode || 'equal',
+      splitInput: split.input || null, // lo que se escribió, para poder editarlo
+      shares: split.shares || null, // centavos de cada uno, en la moneda del viaje
+      currency: foreign.currency || null,
+      originalAmount: foreign.originalAmount || null,
+      rate: foreign.rate || null,
     },
     savedAt: Date.now(),
   };

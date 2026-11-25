@@ -15,8 +15,22 @@ export function splitCents(totalCents, ids) {
   return out;
 }
 
+// Cuánto le toca a cada uno de un gasto. Si se dividió por porcentaje o montos, usa lo guardado
+// (shares, en centavos); si no, partes iguales. Si lo guardado no suma el total, no se usa.
+export function expenseShares(expense, memberIds) {
+  const total = toCents(expense.amount);
+  const { shares } = expense;
+  if (shares) {
+    const values = Object.values(shares);
+    const valid = values.every((v) => Number.isInteger(v) && v >= 0);
+    if (valid && values.reduce((s, v) => s + v, 0) === total) return shares;
+  }
+  const split = expense.splitBetween && expense.splitBetween.length ? expense.splitBetween : memberIds;
+  return splitCents(total, split);
+}
+
 // Saldo neto por persona: positivo = le deben, negativo = debe.
-// expenses: { amount, paidBy, splitBetween[] } | settlements: { from, to, amount } (from le pagó a to)
+// expenses: { amount, paidBy, splitBetween[], shares? } | settlements: { from, to, amount } (from le pagó a to)
 export function computeBalances(memberIds, expenses, settlements = []) {
   const bal = {};
   memberIds.forEach((id) => {
@@ -27,10 +41,8 @@ export function computeBalances(memberIds, expenses, settlements = []) {
   };
 
   expenses.forEach((e) => {
-    const total = toCents(e.amount);
-    const split = e.splitBetween && e.splitBetween.length ? e.splitBetween : memberIds;
-    add(e.paidBy, total);
-    const shares = splitCents(total, split);
+    add(e.paidBy, toCents(e.amount));
+    const shares = expenseShares(e, memberIds);
     Object.keys(shares).forEach((id) => add(id, -shares[id]));
   });
 

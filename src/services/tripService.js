@@ -71,6 +71,11 @@ export function updateTrip(
   });
 }
 
+// Presupuesto total del viaje (null = sin presupuesto). Lo puede cambiar cualquier integrante.
+export function setTripBudget(tripId, budget) {
+  return updateDoc(doc(db, 'trips', tripId), { budget });
+}
+
 // Unirse con el código de invitación. Devuelve el id del viaje.
 // myTripIds: viajes de los que ya soy parte (si el código es de uno de ellos, no hay nada que escribir).
 export async function joinTripByCode(user, rawCode, myTripIds = []) {

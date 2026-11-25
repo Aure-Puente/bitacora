@@ -6,7 +6,9 @@ import usePlanPayments from '../hooks/usePlanPayments';
 import { addPayment, confirmPayment, deletePlan, removePayment } from '../services/planService';
 import { serif } from '../theme/fonts';
 import { friendlyError } from '../utils/firebaseErrors';
-import { formatMoney } from '../utils/money';
+import { installmentAmounts, remainingCents } from '../utils/installments';
+import { formatCents, formatMoney } from '../utils/money';
+import { toCents } from '../utils/settle';
 import InstallmentBar from './InstallmentBar';
 import MemberAvatar from './MemberAvatar';
 
@@ -39,13 +41,14 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
     const mine = payments.filter((p) => p.debtorId === d.uid);
     const confirmed = mine.filter((p) => p.status === 'confirmed').length;
     const pending = mine.filter((p) => p.status === 'pending');
-    const perInstallment = d.owed / plan.installments;
+    const amounts = installmentAmounts(toCents(d.owed), plan.installments);
     return {
       debtor: d,
       confirmed,
       pending,
-      perInstallment,
-      remaining: Math.max(0, d.owed - confirmed * perInstallment),
+      amounts,
+      next: amounts[Math.min(confirmed + pending.length, plan.installments - 1)],
+      remaining: remainingCents(amounts, confirmed),
     };
   });
   const allDone =
@@ -86,7 +89,7 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
           </Chip>
         ) : null}
 
-        {stats.map(({ debtor, confirmed, pending, perInstallment, remaining }) => {
+        {stats.map(({ debtor, confirmed, pending, next, remaining }) => {
           const isMe = debtor.uid === myUid;
           const completed = confirmed >= plan.installments;
           const canPay = isMe && confirmed + pending.length < plan.installments;
@@ -101,7 +104,7 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
                     {isMe ? ' (vos)' : ''}
                   </Text>
                   <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                    Debe {formatMoney(debtor.owed, currency)} · {formatMoney(perInstallment, currency)} por cuota
+                    Debe {formatMoney(debtor.owed, currency)} · {formatCents(next, currency)} por cuota
                   </Text>
                 </View>
               </View>
@@ -112,7 +115,7 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
               <Text variant="bodySmall" style={{ marginTop: 6, color: theme.colors.onSurfaceVariant }}>
                 {confirmed}/{plan.installments} confirmadas
                 {pending.length ? ` · ${pending.length} esperando confirmación` : ''}
-                {completed ? ' · ¡completo!' : ` · restan ${formatMoney(remaining, currency)}`}
+                {completed ? ' · ¡completo!' : ` · restan ${formatCents(remaining, currency)}`}
               </Text>
 
               {isMe ? (
@@ -149,13 +152,18 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
               Para confirmar
             </Text>
             {pendingToConfirm.map((p) => {
-              const owed = (debtors.find((d) => d.uid === p.debtorId) || {}).owed || 0;
+              // Qué número de cuota es: las confirmadas más las pendientes anteriores.
+              const debtorStats = stats.find((s) => s.debtor.uid === p.debtorId);
+              const index = debtorStats
+                ? debtorStats.confirmed + debtorStats.pending.findIndex((x) => x.id === p.id)
+                : -1;
+              const amount = debtorStats ? debtorStats.amounts[index] || 0 : 0;
               return (
                 <View key={p.id} style={styles.pendingRow}>
                   <View style={{ flex: 1 }}>
                     <Text variant="bodyMedium">{nameOf(p.debtorId)} avisó que pagó una cuota</Text>
                     <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                      {formatMoney(owed / plan.installments, currency)}
+                      {formatCents(amount, currency)}
                     </Text>
                   </View>
                   <Button

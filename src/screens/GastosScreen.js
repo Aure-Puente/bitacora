@@ -2,6 +2,7 @@ import React from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Card, Divider, FAB, Text, useTheme } from 'react-native-paper';
 
+import BudgetCard from '../components/BudgetCard';
 import EmptyState from '../components/EmptyState';
 import ExpenseRow from '../components/ExpenseRow';
 import UnconfirmedExpenses from '../components/UnconfirmedExpenses';
@@ -32,10 +33,11 @@ export default function GastosScreen({ navigation }) {
                   {formatCents(totalCents, currency)}
                 </Text>
                 <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                  {expenses.length} {expenses.length === 1 ? 'gasto' : 'gastos'} cargados
+                  {expenses.length === 1 ? '1 gasto cargado' : `${expenses.length} gastos cargados`}
                 </Text>
               </Card.Content>
             </Card>
+            <BudgetCard />
           </>
         }
         ListEmptyComponent={
