@@ -29,6 +29,6 @@ export default function Countdown({ target, color = '#FFFFFF' }) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
   box: { flex: 1, alignItems: 'center' },
-  number: { fontFamily: serif, fontWeight: 'bold', fontSize: 44, lineHeight: 52 },
+  number: { fontFamily: serif, fontSize: 44, lineHeight: 52 },
   label: { fontSize: 12, letterSpacing: 1, textTransform: 'uppercase', opacity: 0.85 },
 });

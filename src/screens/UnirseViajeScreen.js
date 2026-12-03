@@ -59,7 +59,7 @@ export default function UnirseViajeScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  title: { fontFamily: serif, fontWeight: 'bold', fontSize: 28, marginTop: 8 },
+  title: { fontFamily: serif, fontSize: 28, marginTop: 8 },
   subtitle: { marginTop: 6, marginBottom: 20 },
   input: { marginBottom: 12 },
   codeInput: { fontSize: 22, letterSpacing: 4, textAlign: 'center' },

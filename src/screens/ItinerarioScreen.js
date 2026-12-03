@@ -164,6 +164,6 @@ export default function ItinerarioScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingBottom: 100 },
-  title: { marginTop: 4, marginBottom: 10, fontFamily: serif, fontWeight: 'bold' },
+  title: { marginTop: 4, marginBottom: 10, fontFamily: serif },
   fab: { position: 'absolute', right: 16, bottom: 16 },
 });

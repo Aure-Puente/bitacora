@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { StyleSheet } from 'react-native';
-import { Card, Icon, SegmentedButtons, Text, useTheme } from 'react-native-paper';
+import { Alert, StyleSheet } from 'react-native';
+import { Button, Card, Icon, SegmentedButtons, Text, useTheme } from 'react-native-paper';
 
 import BarList from '../components/BarList';
 import DayColumns from '../components/DayColumns';
@@ -9,15 +9,43 @@ import MemberAvatar from '../components/MemberAvatar';
 import ScreenContainer from '../components/ScreenContainer';
 import { categoryById } from '../constants/categories';
 import { useTrip } from '../context/TripContext';
+import { exportReport } from '../services/reportService';
+import { brand, palettes } from '../theme/colors';
 import { serif } from '../theme/fonts';
 import { tripDays } from '../utils/itinerary';
+import { friendlyError } from '../utils/firebaseErrors';
 import { formatCents } from '../utils/money';
 import { byCategory, byDay, byPerson } from '../utils/stats';
 
 export default function GraficosScreen({ navigation }) {
   const theme = useTheme();
-  const { currentTrip, expenses, members, membersById, totalCents, currency } = useTrip();
+  const { currentTrip, expenses, members, membersById, totalCents, currency, balances, transfers } = useTrip();
   const [personMode, setPersonMode] = useState('consumed');
+  const [exporting, setExporting] = useState(false);
+
+  const onExport = async () => {
+    setExporting(true);
+    try {
+      await exportReport({
+        trip: currentTrip,
+        members,
+        expenses,
+        balances,
+        transfers,
+        currency,
+        colors: {
+          primary: (currentTrip.theme && currentTrip.theme.primary) || brand.primary,
+          ink: palettes.light.onSurface,
+          muted: palettes.light.onSurfaceVariant,
+          line: palettes.light.outlineVariant,
+        },
+      });
+    } catch (e) {
+      Alert.alert('Ups', friendlyError(e));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const memberIds = useMemo(() => members.map((m) => m.uid || m.id), [members]);
   const categories = useMemo(() => byCategory(expenses), [expenses]);
@@ -47,6 +75,19 @@ export default function GraficosScreen({ navigation }) {
 
   return (
     <ScreenContainer>
+      <Button
+        mode="contained-tonal"
+        icon="file-pdf-box"
+        onPress={onExport}
+        loading={exporting}
+        disabled={exporting}
+        style={styles.export}
+      >
+        Exportar resumen en PDF
+      </Button>
+      <Button mode="text" icon="party-popper" onPress={() => navigation.navigate('ResumenViaje')} style={styles.export}>
+        El viaje en números
+      </Button>
       <Text variant="titleMedium" style={styles.title}>
         En qué se gastó
       </Text>
@@ -127,7 +168,8 @@ export default function GraficosScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  title: { marginTop: 20, marginBottom: 8, fontFamily: serif, fontWeight: 'bold' },
+  title: { marginTop: 20, marginBottom: 8, fontFamily: serif },
+  export: { alignSelf: 'flex-start' },
   toggle: { marginBottom: 12 },
   note: { marginTop: 8 },
   extra: { marginTop: 12 },

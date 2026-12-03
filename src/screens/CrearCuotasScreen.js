@@ -10,6 +10,7 @@ import { createPlan } from '../services/planService';
 import { friendlyError } from '../utils/firebaseErrors';
 import { installmentAmounts } from '../utils/installments';
 import { formatCents, parseAmount } from '../utils/money';
+import { DEFAULT_REMINDER_DAY } from '../utils/notifications';
 import { splitCents, toCents } from '../utils/settle';
 
 // Plan de cuotas: quien pagó (por ej. Valentín los vuelos) y cuánto le devuelve cada uno, en N cuotas.
@@ -21,6 +22,7 @@ export default function CrearCuotasScreen({ navigation }) {
   const [title, setTitle] = useState('Vuelos');
   const [totalText, setTotalText] = useState('');
   const [installmentsText, setInstallmentsText] = useState('12');
+  const [dayText, setDayText] = useState(String(DEFAULT_REMINDER_DAY));
   const [creditorId, setCreditorId] = useState(user.uid);
   const [participantIds, setParticipantIds] = useState(null); // null = todos
   const [saving, setSaving] = useState(false);
@@ -64,6 +66,11 @@ export default function CrearCuotasScreen({ navigation }) {
       setError('La cantidad de cuotas debe ser entre 1 y 60.');
       return;
     }
+    const reminderDay = parseInt(dayText, 10);
+    if (!(reminderDay >= 1 && reminderDay <= 28)) {
+      setError('El día del recordatorio tiene que ser entre 1 y 28.');
+      return;
+    }
     if (!debtorIds.length) {
       setError('Tiene que haber al menos una persona que devuelva.');
       return;
@@ -77,6 +84,7 @@ export default function CrearCuotasScreen({ navigation }) {
         creditorId,
         debtors: debtorIds.map((uid) => ({ uid, owed: shares[uid] / 100 })),
         createdBy: user.uid,
+        reminderDay,
       });
       navigation.goBack();
     } catch (e) {
@@ -111,6 +119,18 @@ export default function CrearCuotasScreen({ navigation }) {
         keyboardType="number-pad"
         style={styles.input}
       />
+      <TextInput
+        label="Día del recordatorio (1 a 28)"
+        mode="outlined"
+        value={dayText}
+        onChangeText={setDayText}
+        keyboardType="number-pad"
+        maxLength={2}
+        style={styles.input}
+      />
+      <HelperText type="info" visible style={{ marginTop: -8 }}>
+        Ese día de cada mes, a quienes deben les llega un recordatorio con lo que falta.
+      </HelperText>
 
       <Text variant="labelLarge" style={styles.label}>
         ¿Quién pagó?

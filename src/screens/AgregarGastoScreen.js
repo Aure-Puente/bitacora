@@ -24,10 +24,12 @@ import { useTrip } from '../context/TripContext';
 import useFiles from '../hooks/useFiles';
 import { deleteExpense, saveExpense } from '../services/expenseService';
 import { deleteFile, uploadFile } from '../services/fileService';
+import { sendPush } from '../services/notificationService';
 import { crossedLevel } from '../utils/budget';
 import { convertCents, lastRate, rateToText } from '../utils/currency';
 import { toDate } from '../utils/dates';
 import { friendlyError } from '../utils/firebaseErrors';
+import { expenseMessages } from '../utils/notifications';
 import { EXPENSE_CURRENCIES, formatCents, parseAmount } from '../utils/money';
 import { toCents } from '../utils/settle';
 import { equalInput, FULL_PERCENT, resolveShares, SPLIT_MODES, unitsToText } from '../utils/split';
@@ -45,7 +47,7 @@ function inputToTexts(input) {
 export default function AgregarGastoScreen({ navigation, route }) {
   const theme = useTheme();
   const { user } = useAuth();
-  const { currentTrip, members, expenses, totalCents, currency } = useTrip();
+  const { currentTrip, members, membersById, expenses, totalCents, currency } = useTrip();
 
   const expenseId = route.params && route.params.expenseId;
   const existing = useMemo(
@@ -160,7 +162,14 @@ export default function AgregarGastoScreen({ navigation, route }) {
         }
         finalReceiptId = uploadedRef.current;
       }
-      await saveExpense(
+      const saved = {
+        description: description.trim(),
+        amount: tripCents / 100,
+        paidBy,
+        splitBetween: splitMode === 'equal' ? effectiveSplit : Object.keys(shares),
+        shares: splitMode === 'equal' ? null : shares,
+      };
+      const savedId = await saveExpense(
         currentTrip.id,
         user,
         {
@@ -182,6 +191,11 @@ export default function AgregarGastoScreen({ navigation, route }) {
       if (old && old.ownerId === user.uid) deleteFile(currentTrip.id, old).catch(() => {});
       if (newReceipt && finalReceiptId === receiptId) {
         Alert.alert('Gasto guardado', 'Sin conexión no se puede subir el ticket. Agregalo después, editando el gasto.');
+      }
+      if (!existing) {
+        sendPush(
+          expenseMessages({ trip: currentTrip, expense: saved, expenseId: savedId, authorId: user.uid, membersById, currency })
+        );
       }
       const before = existing ? totalCents - toCents(existing.amount) : totalCents;
       const crossed = crossedLevel(existing ? totalCents : before, before + tripCents, currentTrip.budget);

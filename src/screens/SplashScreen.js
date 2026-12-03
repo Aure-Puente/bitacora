@@ -4,7 +4,7 @@ import * as ExpoSplash from 'expo-splash-screen';
 
 import { useThemeMode } from '../context/ThemeContext';
 import { palettes } from '../theme/colors';
-import { serif } from '../theme/fonts';
+import { systemSerif } from '../theme/fonts';
 
 const LOGO_LIGHT = require('../../assets/splash-icon.png');
 const LOGO_DARK = require('../../assets/splash-icon-dark.png');
@@ -51,6 +51,6 @@ const styles = StyleSheet.create({
     marginTop: 120,
     alignItems: 'center',
   },
-  title: { fontFamily: serif, fontWeight: 'bold', fontSize: 34 },
+  title: { fontFamily: systemSerif, fontWeight: 'bold', fontSize: 34 },
   subtitle: { marginTop: 4, fontSize: 12, letterSpacing: 4, opacity: 0.8 },
 });

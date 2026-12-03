@@ -96,7 +96,7 @@ export default function ListaReservasScreen({ navigation }) {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingBottom: 100 },
   group: { gap: 10, marginBottom: 16 },
-  title: { marginTop: 4, fontFamily: serif, fontWeight: 'bold' },
+  title: { marginTop: 4, fontFamily: serif },
   past: { marginTop: 8, marginBottom: 8 },
   fab: { position: 'absolute', right: 16, bottom: 16 },
 });

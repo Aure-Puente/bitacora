@@ -74,6 +74,6 @@ export default function DocumentosScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingBottom: 100 },
-  title: { marginTop: 8, marginBottom: 8, fontFamily: serif, fontWeight: 'bold' },
+  title: { marginTop: 8, marginBottom: 8, fontFamily: serif },
   fab: { position: 'absolute', right: 16, bottom: 16 },
 });

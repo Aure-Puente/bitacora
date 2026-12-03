@@ -168,7 +168,7 @@ export default function LoginScreen({ navigation }) {
 const styles = StyleSheet.create({
   content: { flexGrow: 1, justifyContent: 'center', padding: 24 },
   logo: { width: 120, height: 120, alignSelf: 'center' },
-  title: { fontFamily: serif, fontWeight: 'bold', fontSize: 36, textAlign: 'center', marginTop: 4 },
+  title: { fontFamily: serif, fontSize: 36, textAlign: 'center', marginTop: 4 },
   subtitle: { textAlign: 'center', marginBottom: 24 },
   warning: { textAlign: 'center' },
   input: { marginBottom: 12 },

@@ -12,9 +12,11 @@ import AgregarTareaScreen from '../screens/AgregarTareaScreen';
 import CrearCuotasScreen from '../screens/CrearCuotasScreen';
 import CrearViajeScreen from '../screens/CrearViajeScreen';
 import CrearVotacionScreen from '../screens/CrearVotacionScreen';
+import EntradaDiarioScreen from '../screens/EntradaDiarioScreen';
 import LoginScreen from '../screens/LoginScreen';
 import PerfilScreen from '../screens/PerfilScreen';
 import RegistroScreen from '../screens/RegistroScreen';
+import ResumenViajeScreen from '../screens/ResumenViajeScreen';
 import SubirArchivoScreen from '../screens/SubirArchivoScreen';
 import UnirseViajeScreen from '../screens/UnirseViajeScreen';
 import VerArchivoScreen from '../screens/VerArchivoScreen';
@@ -33,7 +35,7 @@ export default function RootNavigator() {
     headerStyle: { backgroundColor: theme.colors.background },
     headerTintColor: theme.colors.onSurface,
     headerShadowVisible: false,
-    headerTitleStyle: { fontFamily: serif, fontWeight: 'bold' },
+    headerTitleStyle: { fontFamily: serif },
     contentStyle: { backgroundColor: theme.colors.background },
   };
 
@@ -104,6 +106,12 @@ export default function RootNavigator() {
       />
       <Stack.Screen name="VerArchivo" component={VerArchivoScreen} options={{ title: '' }} />
       <Stack.Screen name="Perfil" component={PerfilScreen} options={{ title: 'Mi perfil' }} />
+      <Stack.Screen
+        name="EntradaDiario"
+        component={EntradaDiarioScreen}
+        options={({ route }) => ({ title: route.params && route.params.entryId ? 'Editar entrada' : 'Diario' })}
+      />
+      <Stack.Screen name="ResumenViaje" component={ResumenViajeScreen} options={{ title: 'Resumen del viaje' }} />
     </Stack.Navigator>
   );
 }

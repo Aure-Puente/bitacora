@@ -1,6 +1,7 @@
 // Única puerta de entrada a Firestore (@react-native-firebase).
 // En el celular guarda una copia local de lo leído y una cola con lo escrito sin conexión.
 export {
+  arrayRemove,
   arrayUnion,
   collection,
   deleteDoc,

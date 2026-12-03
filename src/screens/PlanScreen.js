@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { useTheme } from 'react-native-paper';
 
 import SelectorChips from '../components/SelectorChips';
+import DiarioScreen from './DiarioScreen';
 import EquipajeScreen from './EquipajeScreen';
 import ItinerarioScreen from './ItinerarioScreen';
 import TareasScreen from './TareasScreen';
@@ -13,6 +14,7 @@ const SECTIONS = [
   { value: 'votaciones', label: 'Votaciones', icon: 'vote-outline', Screen: VotacionesScreen },
   { value: 'equipaje', label: 'Equipaje', icon: 'bag-suitcase-outline', Screen: EquipajeScreen },
   { value: 'tareas', label: 'Tareas', icon: 'format-list-checks', Screen: TareasScreen },
+  { value: 'diario', label: 'Diario', icon: 'notebook-outline', Screen: DiarioScreen },
 ];
 
 // Pestaña Plan. Con params.seccion se abre directo en una sección.

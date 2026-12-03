@@ -69,6 +69,6 @@ export default function GastosScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   summary: { margin: 16 },
-  total: { fontFamily: serif, fontWeight: 'bold', fontSize: 34, marginVertical: 2 },
+  total: { fontFamily: serif, fontSize: 34, marginVertical: 2 },
   fab: { position: 'absolute', right: 16, bottom: 16 },
 });

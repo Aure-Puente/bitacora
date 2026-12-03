@@ -185,7 +185,7 @@ export default function CrearViajeScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   preview: { borderRadius: 24, padding: 20, alignItems: 'center', marginBottom: 20 },
   previewEmoji: { fontSize: 44 },
-  previewName: { color: '#FFFFFF', fontFamily: serif, fontWeight: 'bold', fontSize: 26, marginTop: 4 },
+  previewName: { color: '#FFFFFF', fontFamily: serif, fontSize: 26, marginTop: 4 },
   previewBar: { width: 56, height: 5, borderRadius: 3, marginTop: 10 },
   input: { marginBottom: 12 },
   label: { marginTop: 8, marginBottom: 8 },

@@ -3,6 +3,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from 'react-native-paper';
 
+import CuotaReminders from '../components/CuotaReminders';
 import LoadingView from '../components/LoadingView';
 import { useTrip } from '../context/TripContext';
 import AjustesScreen from '../screens/AjustesScreen';
@@ -36,11 +37,13 @@ export default function MainTabs({ navigation }) {
   if (!currentTrip) return <LoadingView />;
 
   return (
-    <Tab.Navigator
+    <>
+      <CuotaReminders />
+      <Tab.Navigator
       screenOptions={({ route }) => ({
         headerStyle: { backgroundColor: theme.colors.background },
         headerTintColor: theme.colors.onSurface,
-        headerTitleStyle: { fontFamily: serif, fontWeight: 'bold' },
+        headerTitleStyle: { fontFamily: serif },
         headerShadowVisible: false,
         tabBarActiveTintColor: theme.colors.primary,
         tabBarInactiveTintColor: theme.colors.onSurfaceVariant,
@@ -62,6 +65,7 @@ export default function MainTabs({ navigation }) {
       <Tab.Screen name="Dinero" component={DineroScreen} />
       <Tab.Screen name="Reservas" component={ReservasScreen} />
       <Tab.Screen name="Ajustes" component={AjustesScreen} />
-    </Tab.Navigator>
+      </Tab.Navigator>
+    </>
   );
 }

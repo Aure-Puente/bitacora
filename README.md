@@ -52,7 +52,15 @@ Conviene hacerlo antes del primer build, así alcanza con uno solo.
 3. En **Authentication → Método de acceso**, habilitá **Google**.
 4. Recién ahí descargá `google-services.json`. El **ID de cliente web** es el `client_id` con `client_type: 3` de ese archivo: va en `GOOGLE_WEB_CLIENT_ID` (`src/config/firebaseConfig.js`).
 
-### 5. APK para el grupo y actualizaciones automáticas
+### 5. Avisos (notificaciones push)
+
+1. En Firebase → **Configuración del proyecto → Cuentas de servicio → Generar nueva clave privada**. Se descarga un `.json`: **es secreto**, no lo subas al repositorio (ya está en `.gitignore`).
+2. En [expo.dev](https://expo.dev) → tu proyecto → **Credentials → Android → com.bitacora.app → FCM V1 service account key → Add a service account key** y subí ese archivo. Después podés borrarlo de la PC.
+3. En la app: **Ajustes → Avisos → Activar avisos** y **Probar un aviso**.
+
+Los avisos los envía la app de quien hace el cambio, con el servicio de Expo. Si se carga un gasto sin señal y se cierra la app antes de recuperarla, el gasto se sincroniza igual, pero ese aviso puede no salir.
+
+### 6. APK para el grupo y actualizaciones automáticas
 
 ```bash
 npm run build:apk                               # APK para instalar (canal production)
@@ -78,12 +86,13 @@ assets/                     Ícono, adaptive icon y splash (rosa de los vientos)
 src/
   config/firebaseConfig.js  ← acá van tus claves de Firebase
   services/sdk/             auth, firestore y storage: la única puerta de entrada a Firebase
-  services/                 firebase, syncService (conexión y cola de cambios), expenseBackupService,
+  services/                 firebase, syncService, weatherService, journalService,
+                             (conexión y cola de cambios), expenseBackupService,
                             authService, tripService, expenseService, planService (cuotas),
                             activityService, pollService, checklistService, taskService,
                             bookingService, contactService, fileService (subir y borrar),
                             fileCache (bajar, abrir, compartir, exportar), imageService (elegir y
-                            comprimir), profileService
+                            comprimir), profileService, notificationService, reportService
   context/                  AuthContext, TripContext (viajes + gastos en tiempo real), ThemeContext, UploadContext (cola del álbum),
                             ConnectionContext (conexión y pendientes), DownloadContext (para ver sin internet)
   navigation/               RootNavigator (Stack) y MainTabs (TabNavigator)
@@ -92,7 +101,7 @@ src/
                             AgregarGastoScreen, SaldosScreen, CuotasScreen, CrearCuotasScreen,
                             AjustesScreen, DineroScreen (Gastos, Saldos, Cuotas y Gráficos),
                             PlanScreen (ItinerarioScreen, VotacionesScreen, EquipajeScreen,
-                            TareasScreen), AgregarActividadScreen, CrearVotacionScreen,
+                            TareasScreen, DiarioScreen), EntradaDiarioScreen, ResumenViajeScreen, AgregarActividadScreen, CrearVotacionScreen,
                             AgregarTareaScreen, ReservasScreen (ListaReservasScreen,
                             DocumentosScreen, ContactosScreen, AlbumScreen), AgregarReservaScreen,
                             AgregarContactoScreen, SubirArchivoScreen, VerArchivoScreen, PerfilScreen
@@ -100,14 +109,15 @@ src/
                             TimeField, SelectorChips, DraggableList, ActivityCard, PollCard, BookingCard,
                             FileRow, StorageImage, ZoomableImage, SourceDialog, AvatarPicker, MemberChip,
                             ConnectionBar, UpdateNotice, UnconfirmedExpenses,
-                            SplitEditor, BudgetCard, BarList, DayColumns, ...
+                            SplitEditor, BudgetCard, BarList, DayColumns,
+                            NotificationsBridge, CuotaReminders, NotificationSettings, ...
   constants/                categorías de gastos, estados de actividad, tipos de reserva, plantillas de equipaje
   hooks/                    useCountdown, usePlans, usePlanPayments (cuotas), useTripCollection,
                             useActivities, usePolls, useChecklist, useTasks, useBookings, useContacts,
                             useFiles, useLocalFile
   theme/                    colores, tema de Paper (claro/oscuro + override por viaje), temas de viaje
   utils/                    settle (algoritmo de saldos), split, currency,
-                            budget, installments, stats, money, dates, itinerary, reorder, polls,
+                            budget, installments, stats, notifications, report, weather, tripStats, money, dates, itinerary, reorder, polls,
                             checklist, tasks, bookings, files, downloads, writeTracker, expenseBackup, firebaseErrors, ...
 tests/                      pruebas de src/utils con node
 ```
@@ -135,6 +145,13 @@ tests/                      pruebas de src/utils con node
 - **Otra moneda:** el gasto se convierte con una cotización manual (queda propuesta la última) y se guarda en la moneda del viaje, junto con el monto original.
 - **Presupuesto:** total del viaje, lo define cualquier integrante. Avisa al cruzar el 80 % y al pasarse.
 - **Gráficos:** por categoría, por persona (lo que le toca o lo que pagó) y por día. Son vistas comunes, sin librerías.
+- **Avisos:** gasto nuevo (a quienes participan, con lo que le toca a cada uno), cuota avisada (a quien cobra) y cuota confirmada (a quien pagó). Tocar el aviso abre esa sección.
+- **Recordatorio de cuotas:** el mismo día del mes para todos los que deben (lo elige quien cobra, 10 por defecto), a las 10. Lo programa cada celular, funciona sin señal y Android puede atrasarlo un poco.
+- **Resumen en PDF:** en Dinero → Gráficos. Totales, por persona, transferencias pendientes, por categoría y todos los gastos.
+- **Clima:** en Inicio, el del destino con [Open-Meteo](https://open-meteo.com/) (gratis para uso no comercial, hay que citarlo). Busca el lugar por "Ciudad, País"; muestra los días del viaje cuando ya hay pronóstico (hasta 16 días antes). Guarda la última respuesta para verla sin señal.
+- **Diario:** en Plan, notas y fotos de cada día. Lo ve todo el grupo y cada uno edita lo suyo. Las fotos quedan también en el álbum.
+- **El viaje en números:** datos curiosos (quién pagó más, el día más caro, comidas pagadas, fotos…). Aparece en Inicio al terminar el viaje y en Dinero → Gráficos.
+- **Tipografía:** Fraunces para títulos y números (`src/theme/fonts.js`). Se carga al abrir; si falla, usa la del sistema.
 - **Saldos:** saldo neto por persona y la lista **mínima de transferencias** para dejar todo en cero. "Marcar como pagado" registra el pago y recalcula. Todo se calcula en centavos para evitar errores de redondeo.
 - **Cuotas:** los montos se calculan en centavos y los sueltos van en las primeras cuotas. Alguien pagó por todos (ej. Valentín los vuelos). Se crea un plan (total, cantidad de cuotas, participantes) y cada deudor tiene su barra de progreso. El deudor toca **"Pagué una cuota"** → queda *pendiente* (color de acento) → quien cobró toca **OK** y pasa a *confirmada*. Las reglas de Firestore impiden que alguien confirme sus propias cuotas.
 
@@ -155,13 +172,14 @@ tripCodes/{CÓDIGO}                 { tripId, ownerId }  (solo lectura exacta, n
 trips/{tripId}                     { name, destination, emoji, theme{primary,accent}, currency,
                                      departureAt, returnAt, ownerId, memberIds[], code,
                                      departureBookingId?, albumUrl?, budget? }
-  members/{uid}                    { displayName, email, color, photoURL }
+  members/{uid}                    { displayName, email, color, photoURL, pushTokens[] }
   expenses/{id}                    { description, amount, paidBy, splitBetween[], category, date,
                                      receiptId | null, writeId,
                                      splitMode: 'equal' | 'percent' | 'exact', splitInput{uid}, shares{uid: centavos},
                                      currency, originalAmount, rate }
   settlements/{id}                 { from, to, amount, date }
-  plans/{id}                       { title, totalAmount, installments, creditorId, debtors[{uid,owed}] }
+  plans/{id}                       { title, totalAmount, installments, creditorId, debtors[{uid,owed}],
+                                     reminderDay }
     payments/{id}                  { debtorId, status: 'pending' | 'confirmed' }
   activities/{id}                  { title, day: 'AAAA-MM-DD' | null (idea), time: 'HH:MM' | null, place,
                                      mapsUrl, notes, status: 'idea' | 'reservado' | 'hecho', order, pollId }
@@ -173,6 +191,7 @@ trips/{tripId}                     { name, destination, emoji, theme{primary,acc
                                      day: 'AAAA-MM-DD', time: 'HH:MM' | null, address, mapsUrl, notes,
                                      flight{airline, number, terminal, gate} | null }
   contacts/{id}                    { name, phone, note }
+  journal/{id}                     { day, text, photoFileId, authorId }
   files/{id}                       { name, contentType, size, width, height, path, thumbPath, ownerId, bookingId,
                                      kind: 'documento' | 'ticket' | 'album', visibility: 'group' | 'private' }
 ```
@@ -196,4 +215,4 @@ avatars/{uid}/{fecha}.jpg                                      fotos de perfil
 
 ## Ideas para las próximas versiones
 
-Notificaciones, clima, diario del viaje, resumen final en PDF, tipografía Fraunces, fondo común y archivo de viajes.
+Fondo común y archivo de viajes pasados (con plantillas para clonar un viaje).

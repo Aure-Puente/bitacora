@@ -166,7 +166,7 @@ export default function SaldosScreen() {
 }
 
 const styles = StyleSheet.create({
-  title: { marginTop: 20, marginBottom: 8, fontFamily: serif, fontWeight: 'bold' },
+  title: { marginTop: 20, marginBottom: 8, fontFamily: serif },
   people: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  amount: { fontFamily: serif, fontWeight: 'bold', fontSize: 28, marginVertical: 6 },
+  amount: { fontFamily: serif, fontSize: 28, marginVertical: 6 },
 });

@@ -15,6 +15,7 @@ import {
 import * as Clipboard from 'expo-clipboard';
 
 import MemberAvatar from '../components/MemberAvatar';
+import NotificationSettings from '../components/NotificationSettings';
 import ScreenContainer from '../components/ScreenContainer';
 import { useAuth } from '../context/AuthContext';
 import { useConnection } from '../context/ConnectionContext';
@@ -104,6 +105,12 @@ export default function AjustesScreen({ navigation }) {
             { value: 'dark', label: 'Oscuro', icon: 'weather-night' },
           ]}
         />
+
+        {/* Avisos */}
+        <Text variant="titleMedium" style={styles.title}>
+          Avisos
+        </Text>
+        <NotificationSettings />
 
         {/* Sin conexión */}
         <Text variant="titleMedium" style={styles.title}>
@@ -212,7 +219,7 @@ export default function AjustesScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   profile: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  title: { marginTop: 24, marginBottom: 10, fontFamily: serif, fontWeight: 'bold' },
+  title: { marginTop: 24, marginBottom: 10, fontFamily: serif },
   codeRow: { flexDirection: 'row', alignItems: 'center' },
-  code: { flex: 1, fontFamily: serif, fontWeight: 'bold', fontSize: 34, letterSpacing: 6 },
+  code: { flex: 1, fontFamily: serif, fontSize: 34, letterSpacing: 6 },
 });

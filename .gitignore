@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Clave privada de Firebase para los avisos (se sube a Expo, nunca al repositorio)
+*firebase-adminsdk*.json
+service-account*.json

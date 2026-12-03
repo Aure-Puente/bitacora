@@ -11,6 +11,7 @@ import {
   sendReset,
 } from '../services/authService';
 import { clearLocalFiles } from '../services/fileCache';
+import { unregisterDevice } from '../services/notificationService';
 import { saveAvatar, saveName } from '../services/profileService';
 import { onAuthStateChanged } from '../services/sdk/auth';
 
@@ -68,6 +69,8 @@ export function AuthProvider({ children }) {
 
   // Al salir se borran los archivos bajados, para no dejar documentos en el celular.
   const logout = useCallback(async () => {
+    const current = auth.currentUser;
+    if (current) await unregisterDevice(current.uid).catch(() => {});
     await logoutService();
     clearLocalFiles();
   }, []);

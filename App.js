@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { useFonts } from 'expo-font';
 import * as ExpoSplash from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -7,6 +8,7 @@ import { PaperProvider, useTheme } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import ConnectionBar from './src/components/ConnectionBar';
+import NotificationsBridge from './src/components/NotificationsBridge';
 import LoadingView from './src/components/LoadingView';
 import UpdateNotice from './src/components/UpdateNotice';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
@@ -15,8 +17,10 @@ import { DownloadProvider } from './src/context/DownloadContext';
 import { ThemeProvider, useThemeMode } from './src/context/ThemeContext';
 import { TripProvider, useTrip } from './src/context/TripContext';
 import { UploadProvider } from './src/context/UploadContext';
+import { navigationRef } from './src/navigation/navigationRef';
 import RootNavigator from './src/navigation/RootNavigator';
 import SplashScreen from './src/screens/SplashScreen';
+import { fontAssets } from './src/theme/fonts';
 import { buildTheme } from './src/theme/theme';
 
 // Mantiene visible el splash nativo hasta que SplashScreen (JS) se monte.
@@ -51,6 +55,10 @@ function Root() {
   const [minDone, setMinDone] = useState(false);
   const [maxDone, setMaxDone] = useState(false);
   const [booted, setBooted] = useState(false);
+  const [navReady, setNavReady] = useState(false);
+  // Si la tipografía no carga, a los 8 segundos arranca igual con la del sistema.
+  const [fontsLoaded, fontError] = useFonts(fontAssets);
+  const fontsReady = fontsLoaded || !!fontError;
 
   useEffect(() => {
     const t1 = setTimeout(() => setMinDone(true), SPLASH_MS);
@@ -62,8 +70,8 @@ function Root() {
   }, []);
 
   useEffect(() => {
-    if (minDone && ((!initializing && !loading) || maxDone)) setBooted(true);
-  }, [minDone, maxDone, initializing, loading]);
+    if (minDone && ((!initializing && !loading && fontsReady) || maxDone)) setBooted(true);
+  }, [minDone, maxDone, initializing, loading, fontsReady]);
 
   const navTheme = useMemo(() => buildNavTheme(paperTheme), [paperTheme]);
 
@@ -73,9 +81,10 @@ function Root() {
 
   return (
     <ConnectionBar>
-      <NavigationContainer theme={navTheme}>
+      <NavigationContainer ref={navigationRef} theme={navTheme} onReady={() => setNavReady(true)}>
         <RootNavigator />
       </NavigationContainer>
+      <NotificationsBridge navReady={navReady} />
     </ConnectionBar>
   );
 }

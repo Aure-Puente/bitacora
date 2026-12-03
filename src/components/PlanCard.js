@@ -3,14 +3,20 @@ import { Alert, StyleSheet, View } from 'react-native';
 import { Button, Card, Chip, Divider, IconButton, Text, useTheme } from 'react-native-paper';
 
 import usePlanPayments from '../hooks/usePlanPayments';
-import { addPayment, confirmPayment, deletePlan, removePayment } from '../services/planService';
+import { useTrip } from '../context/TripContext';
+import { sendPush } from '../services/notificationService';
+import { addPayment, confirmPayment, deletePlan, removePayment, setReminderDay } from '../services/planService';
 import { serif } from '../theme/fonts';
 import { friendlyError } from '../utils/firebaseErrors';
 import { installmentAmounts, remainingCents } from '../utils/installments';
 import { formatCents, formatMoney } from '../utils/money';
+import { DEFAULT_REMINDER_DAY, paymentConfirmedMessages, paymentReportedMessages } from '../utils/notifications';
 import { toCents } from '../utils/settle';
 import InstallmentBar from './InstallmentBar';
 import MemberAvatar from './MemberAvatar';
+import OptionsDialog from './OptionsDialog';
+
+const DAYS = Array.from({ length: 28 }, (_, i) => ({ value: i + 1, label: `Día ${i + 1}` }));
 
 // Un plan de cuotas: alguien pagó por todos y los demás le devuelven de a poco.
 // Flujo: el deudor toca "Pagué una cuota" (queda pendiente) y quien cobró la confirma.
@@ -18,6 +24,9 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
   const theme = useTheme();
   const payments = usePlanPayments(tripId, plan.id);
   const [busy, setBusy] = useState(false);
+  const [choosingDay, setChoosingDay] = useState(false);
+  const { currentTrip } = useTrip();
+  const reminderDay = plan.reminderDay || DEFAULT_REMINDER_DAY;
 
   const creditor = membersById[plan.creditorId];
   const creditorName = (creditor && creditor.displayName) || 'quien pagó';
@@ -83,6 +92,17 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
           ) : null}
         </View>
 
+        <View style={styles.reminder}>
+          <Text variant="bodySmall" style={{ flex: 1, color: theme.colors.onSurfaceVariant }}>
+            Recordatorio a quienes deben: día {reminderDay} de cada mes
+          </Text>
+          {iAmCreditor ? (
+            <Button compact mode="text" onPress={() => setChoosingDay(true)} disabled={busy}>
+              Cambiar
+            </Button>
+          ) : null}
+        </View>
+
         {allDone ? (
           <Chip icon="party-popper" style={styles.doneChip}>
             ¡Todo devuelto!
@@ -125,7 +145,22 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
                       mode="contained-tonal"
                       icon="plus"
                       disabled={busy}
-                      onPress={() => run(() => addPayment(tripId, plan.id, debtor.uid))}
+                      onPress={() =>
+                        run(async () => {
+                          const amountCents = stats.find((s) => s.debtor.uid === debtor.uid).next;
+                          await addPayment(tripId, plan.id, debtor.uid);
+                          sendPush(
+                            paymentReportedMessages({
+                              trip: currentTrip,
+                              plan,
+                              debtorId: debtor.uid,
+                              amountCents,
+                              membersById,
+                              currency,
+                            })
+                          );
+                        })
+                      }
                     >
                       Pagué una cuota
                     </Button>
@@ -170,7 +205,20 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
                     mode="contained"
                     compact
                     disabled={busy}
-                    onPress={() => run(() => confirmPayment(tripId, plan.id, p.id))}
+                    onPress={() =>
+                      run(async () => {
+                        await confirmPayment(tripId, plan.id, p.id);
+                        sendPush(
+                          paymentConfirmedMessages({
+                            trip: currentTrip,
+                            plan,
+                            debtorId: p.debtorId,
+                            number: (debtorStats ? debtorStats.confirmed : 0) + 1,
+                            membersById,
+                          })
+                        );
+                      })
+                    }
                   >
                     OK
                   </Button>
@@ -189,6 +237,17 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
           </View>
         ) : null}
       </Card.Content>
+      <OptionsDialog
+        visible={choosingDay}
+        title="Día del recordatorio"
+        options={DAYS}
+        selected={reminderDay}
+        onSelect={(day) => {
+          setChoosingDay(false);
+          run(() => setReminderDay(tripId, plan.id, day));
+        }}
+        onDismiss={() => setChoosingDay(false)}
+      />
     </Card>
   );
 }
@@ -196,7 +255,8 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
 const styles = StyleSheet.create({
   card: { marginBottom: 16 },
   header: { flexDirection: 'row', alignItems: 'flex-start' },
-  title: { fontFamily: serif, fontWeight: 'bold', fontSize: 24 },
+  title: { fontFamily: serif, fontSize: 24 },
+  reminder: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
   doneChip: { alignSelf: 'flex-start', marginTop: 8 },
   debtor: { marginTop: 14 },
   debtorHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },

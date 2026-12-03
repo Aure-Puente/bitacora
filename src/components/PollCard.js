@@ -152,7 +152,7 @@ export default function PollCard({ poll, tripId, myUid, membersById, memberCount
 const styles = StyleSheet.create({
   card: { marginBottom: 16 },
   header: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 12 },
-  question: { fontFamily: serif, fontWeight: 'bold', fontSize: 20, marginBottom: 2 },
+  question: { fontFamily: serif, fontSize: 20, marginBottom: 2 },
   option: { borderWidth: 1, borderRadius: 14, marginBottom: 8, overflow: 'hidden' },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
   optionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 12 },

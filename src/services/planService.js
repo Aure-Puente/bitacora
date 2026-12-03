@@ -6,7 +6,7 @@ import { addDoc, deleteDoc, updateDoc, writeBatch } from './syncService';
 // debtors: [{ uid, owed }]  (owed = lo que debe cada uno en total)
 export async function createPlan(
   tripId,
-  { title, totalAmount, installments, creditorId, debtors, createdBy }
+  { title, totalAmount, installments, creditorId, debtors, createdBy, reminderDay }
 ) {
   const ref = await addDoc(collection(db, 'trips', tripId, 'plans'), {
     title: title.trim(),
@@ -15,6 +15,7 @@ export async function createPlan(
     creditorId,
     debtors,
     createdBy,
+    reminderDay, // día del mes del recordatorio a quienes deben (1 a 28)
     createdAt: serverTimestamp(),
   });
   return ref.id;
@@ -26,6 +27,11 @@ export async function deletePlan(tripId, planId) {
   payments.forEach((d) => batch.delete(d.ref));
   batch.delete(doc(db, 'trips', tripId, 'plans', planId));
   await batch.commit();
+}
+
+// Solo quien cobra (lo controlan las reglas).
+export function setReminderDay(tripId, planId, reminderDay) {
+  return updateDoc(doc(db, 'trips', tripId, 'plans', planId), { reminderDay });
 }
 
 // El deudor avisa "pagué una cuota": queda pendiente hasta que el acreedor confirme.

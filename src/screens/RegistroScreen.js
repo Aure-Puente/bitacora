@@ -170,7 +170,7 @@ export default function RegistroScreen({ navigation }) {
 const styles = StyleSheet.create({
   photoHint: { textAlign: 'center', marginTop: 8, marginBottom: 16 },
   content: { flexGrow: 1, justifyContent: 'center', padding: 24 },
-  title: { fontFamily: serif, fontWeight: 'bold', fontSize: 32, textAlign: 'center' },
+  title: { fontFamily: serif, fontSize: 32, textAlign: 'center' },
   subtitle: { textAlign: 'center', marginBottom: 24, marginTop: 4 },
   input: { marginBottom: 12 },
   button: { marginTop: 8 },

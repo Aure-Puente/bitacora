@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ActivityCard from '../components/ActivityCard';
 import Countdown from '../components/Countdown';
 import ExpenseRow from '../components/ExpenseRow';
+import WeatherCard from '../components/WeatherCard';
 import { useAuth } from '../context/AuthContext';
 import { useTrip } from '../context/TripContext';
 import useActivities from '../hooks/useActivities';
@@ -163,6 +164,36 @@ export default function InicioScreen({ navigation }) {
           ))}
         </View>
 
+        {/* Al terminar: el resumen del viaje */}
+        {phase === 'after' ? (
+          <Card
+            style={[styles.summary, { backgroundColor: theme.colors.secondaryContainer }]}
+            onPress={() => navigation.navigate('ResumenViaje')}
+          >
+            <Card.Content style={styles.summaryContent}>
+              <Icon source="party-popper" size={28} color={theme.colors.onSecondaryContainer} />
+              <View style={{ flex: 1 }}>
+                <Text variant="titleMedium" style={{ color: theme.colors.onSecondaryContainer }}>
+                  El viaje en números
+                </Text>
+                <Text variant="bodySmall" style={{ color: theme.colors.onSecondaryContainer }}>
+                  Quién pagó más, el día más caro, las fotos y más.
+                </Text>
+              </View>
+            </Card.Content>
+          </Card>
+        ) : null}
+
+        {/* Clima del destino */}
+        {phase !== 'after' ? (
+          <>
+            <Text variant="titleMedium" style={styles.sectionTitle}>
+              El clima
+            </Text>
+            <WeatherCard trip={currentTrip} />
+          </>
+        ) : null}
+
         {/* Próxima actividad */}
         {phase !== 'after' ? (
           <>
@@ -252,15 +283,17 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 32,
   },
   heroTop: { flexDirection: 'row', alignItems: 'flex-start' },
-  tripName: { fontFamily: serif, fontWeight: 'bold', fontSize: 30, lineHeight: 36 },
+  tripName: { fontFamily: serif, fontSize: 30, lineHeight: 36 },
   heroLabel: { fontSize: 14, letterSpacing: 1, textTransform: 'uppercase', opacity: 0.9 },
   heroDate: { marginTop: 12, textAlign: 'center', opacity: 0.9 },
-  dayText: { fontFamily: serif, fontWeight: 'bold', fontSize: 40, marginTop: 8 },
+  dayText: { fontFamily: serif, fontSize: 40, marginTop: 8 },
   body: { padding: 16 },
   row: { flexDirection: 'row', gap: 10 },
   stat: { flex: 1 },
-  statValue: { fontFamily: serif, fontWeight: 'bold', marginTop: 4 },
+  statValue: { fontFamily: serif, marginTop: 4 },
   action: { flex: 1, borderRadius: 16, paddingVertical: 16, alignItems: 'center' },
+  summary: { marginTop: 16 },
+  summaryContent: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   progress: { height: 8, borderRadius: 4, marginTop: 10 },
-  sectionTitle: { marginTop: 24, marginBottom: 8, fontFamily: serif, fontWeight: 'bold' },
+  sectionTitle: { marginTop: 24, marginBottom: 8, fontFamily: serif },
 });
