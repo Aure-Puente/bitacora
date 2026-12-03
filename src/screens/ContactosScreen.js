@@ -1,12 +1,13 @@
 import React from 'react';
 import { Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
-import { Card, Divider, FAB, IconButton, List, useTheme } from 'react-native-paper';
+import { Divider, FAB, IconButton, List, useTheme } from 'react-native-paper';
 
 import CollectionState from '../components/CollectionState';
 import EmptyState from '../components/EmptyState';
 import { useTrip } from '../context/TripContext';
 import useContacts from '../hooks/useContacts';
 import { phoneLink } from '../utils/bookings';
+import Panel from '../components/Panel';
 
 // Contactos útiles: tocar uno llama; el lápiz lo edita.
 export default function ContactosScreen({ navigation }) {
@@ -34,7 +35,7 @@ export default function ContactosScreen({ navigation }) {
               onAction={() => navigation.navigate('AgregarContacto')}
             />
           ) : (
-            <Card>
+            <Panel>
               {contacts.map((c, i) => (
                 <View key={c.id}>
                   {i > 0 ? <Divider /> : null}
@@ -55,7 +56,7 @@ export default function ContactosScreen({ navigation }) {
                   />
                 </View>
               ))}
-            </Card>
+            </Panel>
           )}
         </CollectionState>
       </ScrollView>

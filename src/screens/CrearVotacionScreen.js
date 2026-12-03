@@ -41,7 +41,13 @@ export default function CrearVotacionScreen({ navigation }) {
   };
 
   return (
-    <ScreenContainer>
+    <ScreenContainer
+      footer={
+        <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} contentStyle={{ height: 52 }}>
+          Crear votación
+        </Button>
+      }
+    >
       <TextInput
         label="Pregunta"
         mode="outlined"
@@ -52,7 +58,7 @@ export default function CrearVotacionScreen({ navigation }) {
         style={styles.input}
       />
 
-      <Text variant="labelLarge" style={styles.label}>
+      <Text variant="titleSmall" style={styles.label}>
         Opciones
       </Text>
       {texts.map((text, i) => (
@@ -90,16 +96,13 @@ export default function CrearVotacionScreen({ navigation }) {
         </HelperText>
       ) : null}
 
-      <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} style={{ marginTop: 8 }}>
-        Crear votación
-      </Button>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
   input: { marginBottom: 12 },
-  label: { marginTop: 4, marginBottom: 8 },
+  label: { marginTop: 16, marginBottom: 8 },
   optionRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
   add: { alignSelf: 'flex-start' },
 });

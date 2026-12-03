@@ -1,17 +1,33 @@
 import React from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
-import { Button, Card, Text, useTheme } from 'react-native-paper';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Button, Icon, Text, useTheme } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import EmptyState from '../components/EmptyState';
 import MemberAvatar from '../components/MemberAvatar';
-import ScreenContainer from '../components/ScreenContainer';
+import TripIcon from '../components/TripIcon';
 import { useAuth } from '../context/AuthContext';
 import { useTrip } from '../context/TripContext';
-import { DEFAULT_TRIP_THEME } from '../theme/tripThemes';
-import { formatDate } from '../utils/dates';
+import { gutter, radius, space } from '../theme/tokens';
+import { tripColorOf } from '../theme/tripThemes';
+import { daysBetween, formatDate, toDate } from '../utils/dates';
+
+// "en 12 días" | "en curso" | "terminó"
+function tripStatus(trip) {
+  const now = new Date();
+  const start = toDate(trip.departureAt);
+  const end = toDate(trip.returnAt) || start;
+  if (!start) return '';
+  if (now < start) {
+    const days = daysBetween(now, start);
+    return days === 0 ? 'sale hoy' : days === 1 ? 'sale mañana' : `en ${days} días`;
+  }
+  return now <= end ? 'en curso' : 'terminó';
+}
 
 export default function ViajesScreen({ navigation }) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { user, displayName, logout } = useAuth();
   const { trips, selectTrip, currentTripId } = useTrip();
 
@@ -30,22 +46,23 @@ export default function ViajesScreen({ navigation }) {
   };
 
   return (
-    <ScreenContainer>
-      <View style={styles.greetingRow}>
-        <Text variant="headlineSmall" style={styles.greeting}>
-          {firstName ? `Hola, ${firstName} 👋` : 'Hola 👋'}
-        </Text>
-        <Pressable
-          onPress={() => navigation.navigate('Perfil')}
-          accessibilityRole="button"
-          accessibilityLabel="Editar mi perfil"
-        >
+    <ScrollView
+      style={{ backgroundColor: theme.colors.background }}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + space.lg }]}
+    >
+      <View style={styles.header}>
+        <View style={{ flex: 1 }}>
+          <Text variant="bodyLarge" style={{ color: theme.colors.onSurfaceVariant }}>
+            {firstName ? `Hola, ${firstName}` : 'Hola'}
+          </Text>
+          <Text variant="headlineLarge" accessibilityRole="header">
+            Mis viajes
+          </Text>
+        </View>
+        <Pressable onPress={() => navigation.navigate('Perfil')} accessibilityRole="button" accessibilityLabel="Editar mi perfil">
           <MemberAvatar member={{ displayName, photoURL: user && user.photoURL }} size={48} />
         </Pressable>
       </View>
-      <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 16 }}>
-        Elegí un viaje o armá uno nuevo.
-      </Text>
 
       {trips.length === 0 ? (
         <EmptyState
@@ -55,63 +72,81 @@ export default function ViajesScreen({ navigation }) {
         />
       ) : (
         trips.map((trip) => {
-          const tripTheme = trip.theme || DEFAULT_TRIP_THEME;
           const selected = trip.id === currentTripId;
+          const color = tripColorOf(trip);
+          const status = tripStatus(trip);
           return (
-            <Card key={trip.id} style={styles.card} onPress={() => openTrip(trip)}>
-              <View style={styles.cardRow}>
-                <View style={[styles.badge, { backgroundColor: tripTheme.primary }]}>
-                  <Text style={styles.badgeEmoji}>{trip.emoji || '🧭'}</Text>
+            <Pressable
+              key={trip.id}
+              onPress={() => openTrip(trip)}
+              accessibilityRole="button"
+              accessibilityLabel={`${trip.name}, ${status}`}
+              style={({ pressed }) => [
+                styles.card,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: selected ? color : theme.colors.outlineVariant,
+                  borderWidth: selected ? 2 : StyleSheet.hairlineWidth,
+                  transform: [{ scale: pressed ? 0.98 : 1 }],
+                },
+              ]}
+            >
+              <TripIcon trip={trip} size={52} />
+              <View style={{ flex: 1 }}>
+                <Text variant="titleMedium" numberOfLines={1}>
+                  {trip.name}
+                </Text>
+                <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }} numberOfLines={1}>
+                  {trip.destination ? `${trip.destination} · ` : ''}
+                  {formatDate(trip.departureAt)} → {formatDate(trip.returnAt)}
+                </Text>
+                <View style={styles.meta}>
+                  <View style={[styles.badge, { backgroundColor: theme.colors.surfaceVariant }]}>
+                    <Text variant="labelSmall">{status}</Text>
+                  </View>
+                  <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                    {(trip.memberIds || []).length} viajeros{selected ? ' · abierto' : ''}
+                  </Text>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text variant="titleMedium" numberOfLines={1}>
-                    {trip.name}
-                  </Text>
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }} numberOfLines={1}>
-                    {trip.destination ? `${trip.destination} · ` : ''}
-                    {formatDate(trip.departureAt)} → {formatDate(trip.returnAt)}
-                  </Text>
-                  <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 2 }}>
-                    {(trip.memberIds || []).length} integrantes{selected ? ' · viaje actual' : ''}
-                  </Text>
-                </View>
-                <View style={[styles.accentDot, { backgroundColor: tripTheme.accent }]} />
               </View>
-            </Card>
+              <Icon source="chevron-right" size={22} color={theme.colors.onSurfaceVariant} />
+            </Pressable>
           );
         })
       )}
 
-      <Button
-        mode="contained"
-        icon="plus"
-        onPress={() => navigation.navigate('CrearViaje')}
-        style={styles.button}
-      >
-        Crear viaje nuevo
-      </Button>
-      <Button
-        mode="outlined"
-        icon="ticket-confirmation-outline"
-        onPress={() => navigation.navigate('UnirseViaje')}
-        style={styles.button}
-      >
-        Unirme con un código
-      </Button>
-      <Button mode="text" onPress={onLogout} style={styles.button}>
-        Cerrar sesión
-      </Button>
-    </ScreenContainer>
+      <View style={styles.buttons}>
+        <Button mode="contained" icon="plus" onPress={() => navigation.navigate('CrearViaje')} contentStyle={{ height: 52 }}>
+          Crear viaje nuevo
+        </Button>
+        <Button
+          mode="outlined"
+          icon="ticket-confirmation-outline"
+          onPress={() => navigation.navigate('UnirseViaje')}
+          contentStyle={{ height: 52 }}
+        >
+          Unirme con un código
+        </Button>
+        <Button mode="text" icon="logout" onPress={onLogout} textColor={theme.colors.onSurfaceVariant}>
+          Cerrar sesión
+        </Button>
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  greetingRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  greeting: { flex: 1, marginTop: 4 },
-  card: { marginBottom: 12 },
-  cardRow: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
-  badge: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  badgeEmoji: { fontSize: 26 },
-  accentDot: { width: 12, height: 12, borderRadius: 6 },
-  button: { marginTop: 10 },
+  content: { paddingHorizontal: gutter, paddingBottom: space.xxl },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginBottom: space.xl },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.lg,
+    padding: space.lg,
+    borderRadius: radius.lg,
+    marginBottom: space.md,
+  },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: 6 },
+  badge: { borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 2 },
+  buttons: { gap: space.md, marginTop: space.lg },
 });

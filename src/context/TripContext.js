@@ -41,6 +41,7 @@ export function TripProvider({ children }) {
 
   const [members, setMembers] = useState([]);
   const [expenses, setExpenses] = useState([]);
+  const [expensesLoaded, setExpensesLoaded] = useState(null); // id del viaje cuyos gastos ya llegaron
   const [settlements, setSettlements] = useState([]);
 
   // 1) Último viaje abierto (por usuario)
@@ -136,6 +137,7 @@ export function TripProvider({ children }) {
         }));
         list.sort(byDateDesc);
         setExpenses(list);
+        setExpensesLoaded(currentTripId);
       },
       warn('gastos')
     );
@@ -222,6 +224,7 @@ export function TripProvider({ children }) {
       members,
       membersById,
       expenses,
+      expensesLoading: expensesLoaded !== currentTripId,
       settlements,
       balances,
       transfers,
@@ -240,6 +243,7 @@ export function TripProvider({ children }) {
       members,
       membersById,
       expenses,
+      expensesLoaded,
       settlements,
       balances,
       transfers,

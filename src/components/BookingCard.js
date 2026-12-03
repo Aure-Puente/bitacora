@@ -1,9 +1,10 @@
 import React from 'react';
 import { Alert, Linking, StyleSheet, View } from 'react-native';
-import { Button, Card, Icon, Text, useTheme } from 'react-native-paper';
+import { Button, Icon, Text, useTheme } from 'react-native-paper';
 
 import { bookingTypeById } from '../constants/bookingTypes';
 import { bookingMapsLink, flightSummary } from '../utils/bookings';
+import Panel from './Panel';
 
 // Una reserva: tocarla la edita; el código se copia y la dirección se abre en Maps.
 // isDeparture: es el vuelo de la cuenta regresiva | attachments: cantidad de adjuntos
@@ -19,7 +20,7 @@ export default function BookingCard({ booking, isDeparture, attachments = 0, onP
   };
 
   return (
-    <Card onPress={onPress}>
+    <Panel onPress={onPress}>
       <View style={styles.row}>
         <View style={[styles.badge, { backgroundColor: theme.colors.primaryContainer }]}>
           <Icon source={type.icon} size={24} color={theme.colors.primary} />
@@ -83,7 +84,7 @@ export default function BookingCard({ booking, isDeparture, attachments = 0, onP
           ) : null}
         </View>
       </View>
-    </Card>
+    </Panel>
   );
 }
 

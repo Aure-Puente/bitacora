@@ -8,14 +8,15 @@ import { formatDate } from '../utils/dates';
 import { formatMoney } from '../utils/money';
 import MemberAvatar from './MemberAvatar';
 
-export default function ExpenseRow({ expense, onPress }) {
+// showDate: false en listas ya agrupadas por día.
+export default function ExpenseRow({ expense, onPress, showDate = true }) {
   const theme = useTheme();
   const { membersById, currency } = useTrip();
   const category = categoryById(expense.category);
   const payer = membersById[expense.paidBy];
   const details = [
     `Pagó ${payer ? payer.displayName : 'alguien'}`,
-    formatDate(expense.date),
+    showDate ? formatDate(expense.date) : '',
     expense.currency ? formatMoney(expense.originalAmount, expense.currency) : '',
   ]
     .filter(Boolean)

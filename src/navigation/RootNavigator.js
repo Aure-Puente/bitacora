@@ -21,7 +21,20 @@ import SubirArchivoScreen from '../screens/SubirArchivoScreen';
 import UnirseViajeScreen from '../screens/UnirseViajeScreen';
 import VerArchivoScreen from '../screens/VerArchivoScreen';
 import ViajesScreen from '../screens/ViajesScreen';
-import { serif } from '../theme/fonts';
+import AlbumScreen from '../screens/AlbumScreen';
+import ContactosScreen from '../screens/ContactosScreen';
+import CuotasScreen from '../screens/CuotasScreen';
+import DiarioScreen from '../screens/DiarioScreen';
+import DocumentosScreen from '../screens/DocumentosScreen';
+import EquipajeScreen from '../screens/EquipajeScreen';
+import GastosScreen from '../screens/GastosScreen';
+import GraficosScreen from '../screens/GraficosScreen';
+import ItinerarioScreen from '../screens/ItinerarioScreen';
+import ListaReservasScreen from '../screens/ListaReservasScreen';
+import SaldosScreen from '../screens/SaldosScreen';
+import TareasScreen from '../screens/TareasScreen';
+import VotacionesScreen from '../screens/VotacionesScreen';
+import { fonts } from '../theme/fonts';
 import MainTabs from './MainTabs';
 
 const Stack = createNativeStackNavigator();
@@ -35,7 +48,8 @@ export default function RootNavigator() {
     headerStyle: { backgroundColor: theme.colors.background },
     headerTintColor: theme.colors.onSurface,
     headerShadowVisible: false,
-    headerTitleStyle: { fontFamily: serif },
+    headerTitleStyle: { fontFamily: fonts.bold, fontSize: 18 },
+    headerBackTitleVisible: false,
     contentStyle: { backgroundColor: theme.colors.background },
   };
 
@@ -52,8 +66,22 @@ export default function RootNavigator() {
   // Con sesión: si ya hay un viaje elegido arranca en las tabs, si no en la lista de viajes
   return (
     <Stack.Navigator initialRouteName={currentTrip ? 'Main' : 'Viajes'} screenOptions={screenOptions}>
-      <Stack.Screen name="Viajes" component={ViajesScreen} options={{ title: 'Mis viajes' }} />
+      <Stack.Screen name="Viajes" component={ViajesScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Main" component={MainTabs} options={{ headerShown: false }} />
+      {/* Secciones de cada pestaña (se abren desde su tablero) */}
+      <Stack.Screen name="Itinerario" component={ItinerarioScreen} />
+      <Stack.Screen name="Votaciones" component={VotacionesScreen} />
+      <Stack.Screen name="Equipaje" component={EquipajeScreen} />
+      <Stack.Screen name="Tareas" component={TareasScreen} />
+      <Stack.Screen name="Diario" component={DiarioScreen} />
+      <Stack.Screen name="Gastos" component={GastosScreen} />
+      <Stack.Screen name="Saldos" component={SaldosScreen} />
+      <Stack.Screen name="Cuotas" component={CuotasScreen} />
+      <Stack.Screen name="Graficos" component={GraficosScreen} options={{ title: 'Gráficos' }} />
+      <Stack.Screen name="ListaReservas" component={ListaReservasScreen} options={{ title: 'Reservas' }} />
+      <Stack.Screen name="Documentos" component={DocumentosScreen} />
+      <Stack.Screen name="Contactos" component={ContactosScreen} />
+      <Stack.Screen name="Album" component={AlbumScreen} options={{ title: 'Álbum' }} />
       <Stack.Screen
         name="CrearViaje"
         component={CrearViajeScreen}

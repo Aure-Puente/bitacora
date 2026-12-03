@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, Card, Dialog, HelperText, Icon, Portal, ProgressBar, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Dialog, HelperText, Icon, Portal, ProgressBar, Text, TextInput, useTheme } from 'react-native-paper';
 
 import { useTrip } from '../context/TripContext';
 import { setTripBudget } from '../services/tripService';
 import { budgetStatus } from '../utils/budget';
 import { friendlyError } from '../utils/firebaseErrors';
 import { formatCents, parseAmount } from '../utils/money';
+import Panel from './Panel';
 
 // Presupuesto total del viaje: cuánto queda y aviso al acercarse o pasarse.
 export default function BudgetCard() {
@@ -34,8 +35,8 @@ export default function BudgetCard() {
 
   return (
     <>
-      <Card style={styles.card} onPress={() => setEditing(true)} accessibilityLabel="Editar presupuesto">
-        <Card.Content>
+      <Panel style={styles.card} onPress={() => setEditing(true)} accessibilityLabel="Editar presupuesto">
+        <Panel.Content>
           <View style={styles.row}>
             <Text variant="labelMedium" style={{ flex: 1, color: theme.colors.onSurfaceVariant }}>
               Presupuesto: {formatCents(status.limit, currency)}
@@ -55,8 +56,8 @@ export default function BudgetCard() {
                 : `${near ? 'Queda poco: ' : 'Quedan '}${formatCents(status.remaining, currency)}.`}
             </Text>
           </View>
-        </Card.Content>
-      </Card>
+        </Panel.Content>
+      </Panel>
       {dialog}
     </>
   );

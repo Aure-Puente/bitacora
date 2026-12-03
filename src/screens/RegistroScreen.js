@@ -4,7 +4,7 @@ import { Button, Divider, HelperText, Text, TextInput, useTheme } from 'react-na
 
 import AvatarPicker from '../components/AvatarPicker';
 import { useAuth } from '../context/AuthContext';
-import { serif } from '../theme/fonts';
+import { heading } from '../theme/fonts';
 import { friendlyError } from '../utils/firebaseErrors';
 
 export default function RegistroScreen({ navigation }) {
@@ -170,7 +170,7 @@ export default function RegistroScreen({ navigation }) {
 const styles = StyleSheet.create({
   photoHint: { textAlign: 'center', marginTop: 8, marginBottom: 16 },
   content: { flexGrow: 1, justifyContent: 'center', padding: 24 },
-  title: { fontFamily: serif, fontSize: 32, textAlign: 'center' },
+  title: { fontFamily: heading, fontSize: 32, textAlign: 'center' },
   subtitle: { textAlign: 'center', marginBottom: 24, marginTop: 4 },
   input: { marginBottom: 12 },
   button: { marginTop: 8 },

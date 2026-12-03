@@ -19,6 +19,9 @@ export const palettes = {
     outlineVariant: '#E3DCCB',
     error: '#C8463C',
     success: '#2E9E6B',
+    heroStart: '#14586B',
+    heroEnd: '#0B3A47',
+    skeleton: '#E9E3D6',
   },
   dark: {
     primary: '#6FB7CC',
@@ -32,6 +35,9 @@ export const palettes = {
     outlineVariant: '#2F3C45',
     error: '#E57368',
     success: '#4CC38A',
+    heroStart: '#1C5E70',
+    heroEnd: '#0F2E38',
+    skeleton: '#26323A',
   },
 };
 

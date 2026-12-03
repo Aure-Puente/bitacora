@@ -56,7 +56,7 @@ function Root() {
   const [maxDone, setMaxDone] = useState(false);
   const [booted, setBooted] = useState(false);
   const [navReady, setNavReady] = useState(false);
-  // Si la tipografía no carga, a los 8 segundos arranca igual con la del sistema.
+  // Manrope: si no carga, a los 8 segundos arranca igual con la del sistema.
   const [fontsLoaded, fontError] = useFonts(fontAssets);
   const fontsReady = fontsLoaded || !!fontError;
 
@@ -89,17 +89,10 @@ function Root() {
   );
 }
 
-// Aplica el tema claro/oscuro y, si hay un viaje activo, sus colores.
+// Tema claro u oscuro, siempre con los colores de Bitácora (el viaje solo marca detalles).
 function ThemedApp() {
   const { isDark } = useThemeMode();
-  const { currentTrip } = useTrip();
-
-  const primary = currentTrip && currentTrip.theme ? currentTrip.theme.primary : null;
-  const accent = currentTrip && currentTrip.theme ? currentTrip.theme.accent : null;
-  const theme = useMemo(
-    () => buildTheme(isDark, primary && accent ? { primary, accent } : null),
-    [isDark, primary, accent]
-  );
+  const theme = useMemo(() => buildTheme(isDark), [isDark]);
 
   return (
     <PaperProvider theme={theme}>

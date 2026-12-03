@@ -1,6 +1,6 @@
 import React from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
-import { Card, Checkbox, Divider, FAB, List, Text, useTheme } from 'react-native-paper';
+import { Checkbox, Divider, FAB, List, Text, useTheme } from 'react-native-paper';
 
 import CollectionState from '../components/CollectionState';
 import EmptyState from '../components/EmptyState';
@@ -11,6 +11,7 @@ import useTasks from '../hooks/useTasks';
 import { setTaskDone } from '../services/taskService';
 import { friendlyError } from '../utils/firebaseErrors';
 import { taskSummary } from '../utils/tasks';
+import Panel from '../components/Panel';
 
 export default function TareasScreen({ navigation }) {
   const theme = useTheme();
@@ -45,7 +46,7 @@ export default function TareasScreen({ navigation }) {
               <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 8 }}>
                 {done} de {total} {total === 1 ? 'tarea hecha' : 'tareas hechas'}
               </Text>
-              <Card>
+              <Panel>
                 {tasks.map((task, i) => (
                   <View key={task.id}>
                     {i > 0 ? <Divider /> : null}
@@ -80,7 +81,7 @@ export default function TareasScreen({ navigation }) {
                     />
                   </View>
                 ))}
-              </Card>
+              </Panel>
             </>
           )}
         </CollectionState>

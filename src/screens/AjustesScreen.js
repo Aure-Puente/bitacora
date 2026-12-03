@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Alert, Share, StyleSheet, View } from 'react-native';
 import {
   Button,
-  Card,
   Divider,
   IconButton,
   List,
@@ -17,13 +16,15 @@ import * as Clipboard from 'expo-clipboard';
 import MemberAvatar from '../components/MemberAvatar';
 import NotificationSettings from '../components/NotificationSettings';
 import ScreenContainer from '../components/ScreenContainer';
+import ScreenHeader from '../components/ScreenHeader';
 import { useAuth } from '../context/AuthContext';
 import { useConnection } from '../context/ConnectionContext';
 import { useDownloads } from '../context/DownloadContext';
 import { useThemeMode } from '../context/ThemeContext';
 import { useTrip } from '../context/TripContext';
-import { serif } from '../theme/fonts';
+import { heading } from '../theme/fonts';
 import { formatSize } from '../utils/files';
+import Panel from '../components/Panel';
 
 export default function AjustesScreen({ navigation }) {
   const theme = useTheme();
@@ -77,10 +78,10 @@ export default function AjustesScreen({ navigation }) {
 
   return (
     <>
-      <ScreenContainer>
+      <ScreenContainer header={<ScreenHeader title="Ajustes" />}>
         {/* Perfil */}
-        <Card onPress={() => navigation.navigate('Perfil')} accessibilityLabel="Editar mi perfil">
-          <Card.Content style={styles.profile}>
+        <Panel onPress={() => navigation.navigate('Perfil')} accessibilityLabel="Editar mi perfil">
+          <Panel.Content style={styles.profile}>
             <MemberAvatar member={{ color: theme.colors.primary, ...me, displayName, photoURL: user.photoURL }} size={52} />
             <View style={{ flex: 1 }}>
               <Text variant="titleMedium">{displayName}</Text>
@@ -89,8 +90,8 @@ export default function AjustesScreen({ navigation }) {
               </Text>
             </View>
             <List.Icon icon="pencil-outline" color={theme.colors.onSurfaceVariant} />
-          </Card.Content>
-        </Card>
+          </Panel.Content>
+        </Panel>
 
         {/* Apariencia */}
         <Text variant="titleMedium" style={styles.title}>
@@ -116,7 +117,7 @@ export default function AjustesScreen({ navigation }) {
         <Text variant="titleMedium" style={styles.title}>
           Sin conexión
         </Text>
-        <Card>
+        <Panel>
           <List.Item
             title="Guardar documentos y reservas"
             description="Los adjuntos se bajan solos para verlos sin internet."
@@ -147,14 +148,14 @@ export default function AjustesScreen({ navigation }) {
               ) : null
             }
           />
-        </Card>
+        </Panel>
 
         {/* Viaje actual */}
         <Text variant="titleMedium" style={styles.title}>
-          {currentTrip.emoji || '🧭'} {currentTrip.name}
+          {currentTrip.name}
         </Text>
-        <Card>
-          <Card.Content>
+        <Panel>
+          <Panel.Content>
             <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
               Código de invitación
             </Text>
@@ -166,13 +167,13 @@ export default function AjustesScreen({ navigation }) {
             <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
               Pasáselo a quien quieras sumar: lo ingresa en "Unirme con un código".
             </Text>
-          </Card.Content>
-        </Card>
+          </Panel.Content>
+        </Panel>
 
         <Text variant="titleMedium" style={styles.title}>
           Integrantes ({members.length})
         </Text>
-        <Card>
+        <Panel>
           {members.map((m, i) => {
             const id = m.uid || m.id;
             return (
@@ -190,7 +191,7 @@ export default function AjustesScreen({ navigation }) {
               </View>
             );
           })}
-        </Card>
+        </Panel>
 
         <View style={{ marginTop: 20, gap: 10 }}>
           {isOwner ? (
@@ -219,7 +220,7 @@ export default function AjustesScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   profile: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  title: { marginTop: 24, marginBottom: 10, fontFamily: serif },
+  title: { marginTop: 24, marginBottom: 10 },
   codeRow: { flexDirection: 'row', alignItems: 'center' },
-  code: { flex: 1, fontFamily: serif, fontSize: 34, letterSpacing: 6 },
+  code: { flex: 1, fontFamily: heading, fontSize: 34, letterSpacing: 6 },
 });

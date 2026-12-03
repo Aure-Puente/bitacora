@@ -23,7 +23,7 @@ test('gasto nuevo: le avisa a quienes participan, con lo que le toca a cada uno'
   const expense = { description: 'Cena', amount: 90, paidBy: 'ana', splitBetween: ['ana', 'beto', 'caro'] };
   const out = expenseMessages({ trip, expense, expenseId: 'e1', authorId: 'ana', membersById, currency: 'ARS' });
   assert.deepEqual(out.map((m) => m.to), ['B1']); // Ana lo cargó; Caro no tiene avisos; Dani no participa
-  assert.equal(out[0].title, '🍇 Mendoza');
+  assert.equal(out[0].title, 'Mendoza');
   assert.equal(out[0].body, 'Ana cargó "Cena": $ 90 · te toca $ 30');
   assert.deepEqual(out[0].data, { tripId: 't1', tab: 'Dinero', seccion: 'gastos', expenseId: 'e1' });
   assert.equal(out[0].channelId, 'avisos');

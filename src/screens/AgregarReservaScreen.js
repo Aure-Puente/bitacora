@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { Button, Card, Chip, Divider, HelperText, Switch, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Chip, Divider, HelperText, Switch, Text, TextInput, useTheme } from 'react-native-paper';
 
 import CollectionState from '../components/CollectionState';
 import DateTimeField from '../components/DateTimeField';
@@ -19,6 +19,7 @@ import { toDate } from '../utils/dates';
 import { filesOfBooking } from '../utils/files';
 import { friendlyError } from '../utils/firebaseErrors';
 import { dayKey, dayKeyToDate, normalizeUrl } from '../utils/itinerary';
+import Panel from '../components/Panel';
 
 const EMPTY_FLIGHT = { airline: '', number: '', terminal: '', gate: '' };
 
@@ -29,9 +30,13 @@ export default function AgregarReservaScreen({ navigation, route }) {
   const bookingId = route.params && route.params.bookingId;
   const existing = bookingId ? bookings.find((b) => b.id === bookingId) : null;
 
+  if (!loading && !error && !(bookingId && !existing)) {
+    return <BookingForm navigation={navigation} existing={existing} />;
+  }
+
   return (
     <ScreenContainer>
-      <CollectionState loading={loading} error={error}>
+      <CollectionState loading={loading} error={error} skeleton="form">
         {bookingId && !existing ? (
           <EmptyState icon="ticket-confirmation-outline" title="Esta reserva ya no existe" />
         ) : (
@@ -128,7 +133,13 @@ function BookingForm({ navigation, existing }) {
   };
 
   return (
-    <View>
+    <ScreenContainer
+      footer={
+        <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} contentStyle={{ height: 52 }}>
+          {existing ? 'Guardar cambios' : 'Guardar reserva'}
+        </Button>
+      }
+    >
       <View style={styles.wrapRow}>
         {BOOKING_TYPES.map((t) => (
           <Chip key={t.id} icon={t.icon} selected={type === t.id} showSelectedOverlay onPress={() => setType(t.id)}>
@@ -179,7 +190,7 @@ function BookingForm({ navigation, existing }) {
 
       {isFlight ? (
         <>
-          <Text variant="labelLarge" style={styles.label}>
+          <Text variant="titleSmall" style={styles.label}>
             Datos del vuelo (opcional)
           </Text>
           <TextInput
@@ -260,18 +271,18 @@ function BookingForm({ navigation, existing }) {
 
       {existing ? (
         <>
-          <Text variant="labelLarge" style={styles.label}>
+          <Text variant="titleSmall" style={styles.label}>
             Adjuntos
           </Text>
           {attachments.length ? (
-            <Card style={styles.input}>
+            <Panel style={styles.input}>
               {attachments.map((f, i) => (
                 <View key={f.id}>
                   {i > 0 ? <Divider /> : null}
                   <FileRow file={f} navigation={navigation} />
                 </View>
               ))}
-            </Card>
+            </Panel>
           ) : null}
           <Button
             mode="outlined"
@@ -294,9 +305,6 @@ function BookingForm({ navigation, existing }) {
         </HelperText>
       ) : null}
 
-      <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} style={{ marginTop: 8 }}>
-        {existing ? 'Guardar cambios' : 'Guardar reserva'}
-      </Button>
       {existing ? (
         <Button
           mode="text"
@@ -309,7 +317,7 @@ function BookingForm({ navigation, existing }) {
           Eliminar reserva
         </Button>
       ) : null}
-    </View>
+    </ScreenContainer>
   );
 }
 
@@ -317,7 +325,7 @@ const styles = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
   attach: { alignSelf: 'flex-start', marginBottom: 8 },
   input: { marginBottom: 12 },
-  label: { marginTop: 4, marginBottom: 8 },
+  label: { marginTop: 16, marginBottom: 8 },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
   row: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   third: { flex: 1, minWidth: 0 },

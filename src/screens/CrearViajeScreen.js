@@ -1,12 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Button, Chip, HelperText, SegmentedButtons, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, HelperText, Icon, SegmentedButtons, Text, TextInput, useTheme } from 'react-native-paper';
 
+import ColorPicker from '../components/ColorPicker';
 import DateTimeField from '../components/DateTimeField';
 import ScreenContainer from '../components/ScreenContainer';
+import TripIcon from '../components/TripIcon';
 import { useTrip } from '../context/TripContext';
-import { serif } from '../theme/fonts';
-import { DEFAULT_TRIP_THEME, TRIP_EMOJIS, TRIP_THEMES } from '../theme/tripThemes';
+import { radius, space } from '../theme/tokens';
+import { DEFAULT_TRIP_COLOR, DEFAULT_TRIP_ICON, TRIP_ICONS, tripColorOf, tripIconOf } from '../theme/tripThemes';
+import { normalizeHex } from '../utils/color';
 import { toDate } from '../utils/dates';
 import { friendlyError } from '../utils/firebaseErrors';
 import { CURRENCIES } from '../utils/money';
@@ -18,6 +21,17 @@ function defaultDeparture() {
   return d;
 }
 
+function Group({ title, children }) {
+  return (
+    <View style={styles.group}>
+      <Text variant="titleSmall" style={styles.groupTitle}>
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
 // Crea un viaje nuevo o, con params.editing = true, edita el viaje actual.
 export default function CrearViajeScreen({ navigation, route }) {
   const theme = useTheme();
@@ -27,12 +41,10 @@ export default function CrearViajeScreen({ navigation, route }) {
 
   const [name, setName] = useState(initial ? initial.name : '');
   const [destination, setDestination] = useState(initial ? initial.destination || '' : '');
-  const [emoji, setEmoji] = useState(initial ? initial.emoji || '🧭' : '🧭');
-  const [tripTheme, setTripTheme] = useState(initial && initial.theme ? initial.theme : DEFAULT_TRIP_THEME);
+  const [icon, setIcon] = useState(initial ? tripIconOf(initial) : DEFAULT_TRIP_ICON);
+  const [color, setColor] = useState(initial ? tripColorOf(initial) : DEFAULT_TRIP_COLOR);
   const [currency, setCurrency] = useState(initial ? initial.currency || 'ARS' : 'ARS');
-  const [departure, setDeparture] = useState(
-    initial ? toDate(initial.departureAt) : defaultDeparture()
-  );
+  const [departure, setDeparture] = useState(initial ? toDate(initial.departureAt) : defaultDeparture());
   const [returnDate, setReturnDate] = useState(() => {
     if (initial) return toDate(initial.returnAt);
     const d = defaultDeparture();
@@ -43,12 +55,14 @@ export default function CrearViajeScreen({ navigation, route }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const previewName = useMemo(() => name.trim() || 'Nombre del viaje', [name]);
-
   const onSave = async () => {
     setError('');
     if (!name.trim()) {
       setError('Poné un nombre al viaje.');
+      return;
+    }
+    if (!normalizeHex(color)) {
+      setError('El color no es válido.');
       return;
     }
     if (returnDate.getTime() <= departure.getTime()) {
@@ -60,8 +74,8 @@ export default function CrearViajeScreen({ navigation, route }) {
       const data = {
         name,
         destination,
-        emoji: emoji.trim() || '🧭',
-        theme: tripTheme,
+        icon,
+        theme: { primary: normalizeHex(color), accent: normalizeHex(color) },
         currency,
         departureAt: departure,
         returnAt: returnDate,
@@ -81,93 +95,96 @@ export default function CrearViajeScreen({ navigation, route }) {
   };
 
   return (
-    <ScreenContainer>
-      {/* Vista previa con los colores elegidos */}
-      <View style={[styles.preview, { backgroundColor: tripTheme.primary }]}>
-        <Text style={styles.previewEmoji}>{emoji || '🧭'}</Text>
-        <Text style={styles.previewName} numberOfLines={1}>
-          {previewName}
-        </Text>
-        <View style={[styles.previewBar, { backgroundColor: tripTheme.accent }]} />
+    <ScreenContainer
+      footer={
+        <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} contentStyle={{ height: 52 }}>
+          {editing ? 'Guardar cambios' : 'Crear viaje'}
+        </Button>
+      }
+    >
+      {/* Vista previa: así se va a ver en Mis viajes */}
+      <View style={[styles.preview, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
+        <TripIcon icon={icon} color={color} size={56} />
+        <View style={{ flex: 1 }}>
+          <Text variant="titleLarge" numberOfLines={1}>
+            {name.trim() || 'Nombre del viaje'}
+          </Text>
+          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }} numberOfLines={1}>
+            {destination.trim() || 'Destino'}
+          </Text>
+        </View>
+        <View style={[styles.previewBar, { backgroundColor: color }]} />
       </View>
 
-      <TextInput
-        label="Nombre del viaje"
-        mode="outlined"
-        value={name}
-        onChangeText={setName}
-        placeholder="Ej: Mendoza"
-        style={styles.input}
-      />
-      <TextInput
-        label="Destino (opcional)"
-        mode="outlined"
-        value={destination}
-        onChangeText={setDestination}
-        placeholder="Ej: Mendoza, Argentina"
-        style={styles.input}
-      />
+      <Group title="Datos">
+        <TextInput label="Nombre del viaje" mode="outlined" value={name} onChangeText={setName} placeholder="Ej: Mendoza" />
+        <TextInput
+          label="Destino"
+          mode="outlined"
+          value={destination}
+          onChangeText={setDestination}
+          placeholder="Ej: Mendoza, Argentina"
+        />
+        <HelperText type="info" visible style={styles.helper}>
+          Con "Ciudad, País" el clima de Inicio encuentra el lugar justo.
+        </HelperText>
+      </Group>
 
-      <Text variant="labelLarge" style={styles.label}>
-        Ícono
-      </Text>
-      <View style={styles.wrapRow}>
-        {TRIP_EMOJIS.map((e) => (
-          <Chip key={e} selected={emoji === e} showSelectedOverlay onPress={() => setEmoji(e)}>
-            {e}
-          </Chip>
-        ))}
-      </View>
-
-      <Text variant="labelLarge" style={styles.label}>
-        Colores del viaje
-      </Text>
-      <View style={styles.wrapRow}>
-        {TRIP_THEMES.map((t) => {
-          const selected = tripTheme.primary === t.primary;
-          return (
-            <Pressable key={t.id} onPress={() => setTripTheme({ primary: t.primary, accent: t.accent })} style={styles.swatchWrap}>
-              <View
+      <Group title="Ícono">
+        <View style={styles.icons}>
+          {TRIP_ICONS.map((name_) => {
+            const selected = icon === name_;
+            return (
+              <Pressable
+                key={name_}
+                onPress={() => setIcon(name_)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                accessibilityLabel={`Ícono ${name_}`}
                 style={[
-                  styles.swatch,
+                  styles.iconCell,
                   {
-                    backgroundColor: t.primary,
-                    borderColor: selected ? theme.colors.onSurface : 'transparent',
+                    backgroundColor: selected ? color : theme.colors.surface,
+                    borderColor: selected ? color : theme.colors.outlineVariant,
                   },
                 ]}
               >
-                <View style={[styles.swatchAccent, { backgroundColor: t.accent }]} />
-              </View>
-              <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                {t.name}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+                <Icon source={name_} size={24} color={selected ? '#FFFFFF' : theme.colors.onSurfaceVariant} />
+              </Pressable>
+            );
+          })}
+        </View>
+      </Group>
 
-      <Text variant="labelLarge" style={styles.label}>
-        Moneda
-      </Text>
-      <SegmentedButtons
-        value={currency}
-        onValueChange={setCurrency}
-        buttons={CURRENCIES.map((c) => ({ value: c.value, label: c.label, disabled: editing }))}
-        style={{ marginBottom: editing ? 4 : 16 }}
-      />
-      {editing ? (
-        <HelperText type="info" visible>
-          La moneda no se puede cambiar una vez creado el viaje.
-        </HelperText>
-      ) : null}
+      <Group title="Color del viaje">
+        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: space.md }}>
+          Marca los detalles del viaje (su ícono y algunas líneas). La app mantiene siempre sus colores.
+        </Text>
+        <ColorPicker value={color} onChange={setColor} />
+      </Group>
 
-      <DateTimeField label="Salida (vuelo)" value={departure} onChange={setDeparture} />
-      {initial && initial.departureBookingId ? (
-        <HelperText type="info" visible>
-          La salida sigue a un vuelo de Reservas. Si la cambiás acá, deja de seguirlo.
-        </HelperText>
-      ) : null}
-      <DateTimeField label="Regreso" value={returnDate} onChange={setReturnDate} />
+      <Group title="Moneda">
+        <SegmentedButtons
+          value={currency}
+          onValueChange={setCurrency}
+          buttons={CURRENCIES.map((c) => ({ value: c.value, label: c.label, disabled: editing }))}
+        />
+        {editing ? (
+          <HelperText type="info" visible style={styles.helper}>
+            La moneda no se puede cambiar una vez creado el viaje.
+          </HelperText>
+        ) : null}
+      </Group>
+
+      <Group title="Fechas">
+        <DateTimeField label="Salida (vuelo)" value={departure} onChange={setDeparture} />
+        <DateTimeField label="Regreso" value={returnDate} onChange={setReturnDate} />
+        {initial && initial.departureBookingId ? (
+          <HelperText type="info" visible style={styles.helper}>
+            La salida sigue a un vuelo de Reservas. Si la cambiás acá, deja de seguirlo.
+          </HelperText>
+        ) : null}
+      </Group>
 
       {error ? (
         <HelperText type="error" visible>
@@ -175,22 +192,31 @@ export default function CrearViajeScreen({ navigation, route }) {
         </HelperText>
       ) : null}
 
-      <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} style={{ marginTop: 8 }}>
-        {editing ? 'Guardar cambios' : 'Crear viaje'}
-      </Button>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  preview: { borderRadius: 24, padding: 20, alignItems: 'center', marginBottom: 20 },
-  previewEmoji: { fontSize: 44 },
-  previewName: { color: '#FFFFFF', fontFamily: serif, fontSize: 26, marginTop: 4 },
-  previewBar: { width: 56, height: 5, borderRadius: 3, marginTop: 10 },
-  input: { marginBottom: 12 },
-  label: { marginTop: 8, marginBottom: 8 },
-  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
-  swatchWrap: { alignItems: 'center', gap: 4 },
-  swatch: { width: 52, height: 52, borderRadius: 26, borderWidth: 3, alignItems: 'flex-end', justifyContent: 'flex-end' },
-  swatchAccent: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: '#FFFFFF' },
+  preview: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.lg,
+    padding: space.lg,
+    borderRadius: radius.xl,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  previewBar: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 5 },
+  group: { marginTop: space.xl, gap: space.md },
+  groupTitle: { marginBottom: -space.xs },
+  helper: { marginTop: -space.sm },
+  icons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  iconCell: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

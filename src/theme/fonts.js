@@ -1,9 +1,26 @@
-import { Platform } from 'react-native';
-import { Fraunces_700Bold } from '@expo-google-fonts/fraunces/700Bold';
+import { Manrope_400Regular } from '@expo-google-fonts/manrope/400Regular';
+import { Manrope_500Medium } from '@expo-google-fonts/manrope/500Medium';
+import { Manrope_600SemiBold } from '@expo-google-fonts/manrope/600SemiBold';
+import { Manrope_700Bold } from '@expo-google-fonts/manrope/700Bold';
+import { Manrope_800ExtraBold } from '@expo-google-fonts/manrope/800ExtraBold';
 
-// Fraunces para títulos y números grandes (da el aire de "diario de viaje"). Se carga al abrir la app.
-export const serif = 'Fraunces_700Bold';
-export const fontAssets = { Fraunces_700Bold };
+// Manrope en toda la app. Cada peso es una familia aparte (en Android no se puede pedir "negrita"
+// a una fuente cargada), así que se elige la familia y no se usa fontWeight.
+export const fonts = {
+  regular: 'Manrope_400Regular',
+  medium: 'Manrope_500Medium',
+  semibold: 'Manrope_600SemiBold',
+  bold: 'Manrope_700Bold',
+  extrabold: 'Manrope_800ExtraBold',
+};
 
-// Serif del sistema: para el splash, que se ve antes de que cargue Fraunces.
-export const systemSerif = Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' });
+// Títulos grandes y números destacados.
+export const heading = fonts.extrabold;
+
+export const fontAssets = {
+  Manrope_400Regular,
+  Manrope_500Medium,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+  Manrope_800ExtraBold,
+};

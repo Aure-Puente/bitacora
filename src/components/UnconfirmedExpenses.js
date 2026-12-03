@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { Button, Card, Text, useTheme } from 'react-native-paper';
+import { Button, Text, useTheme } from 'react-native-paper';
 
 import { useAuth } from '../context/AuthContext';
 import { useConnection } from '../context/ConnectionContext';
@@ -9,6 +9,7 @@ import { discardExpense, retryExpense } from '../services/expenseService';
 import { failedOf } from '../utils/expenseBackup';
 import { friendlyError } from '../utils/firebaseErrors';
 import { formatMoney } from '../utils/money';
+import Panel from './Panel';
 
 // Gastos que el servidor rechazó. Quedan guardados en el celular hasta reintentar o descartar.
 export default function UnconfirmedExpenses() {
@@ -42,8 +43,8 @@ export default function UnconfirmedExpenses() {
   return (
     <View style={styles.wrap}>
       {failed.map((entry) => (
-        <Card key={entry.expenseId} style={{ backgroundColor: theme.colors.secondaryContainer }}>
-          <Card.Content>
+        <Panel key={entry.expenseId} style={{ backgroundColor: theme.colors.secondaryContainer }}>
+          <Panel.Content>
             <Text variant="titleSmall" style={{ color: theme.colors.onSecondaryContainer }}>
               No se pudo guardar: {entry.payload.description} · {formatMoney(entry.payload.amount, currency)}
             </Text>
@@ -58,8 +59,8 @@ export default function UnconfirmedExpenses() {
                 Descartar
               </Button>
             </View>
-          </Card.Content>
-        </Card>
+          </Panel.Content>
+        </Panel>
       ))}
     </View>
   );

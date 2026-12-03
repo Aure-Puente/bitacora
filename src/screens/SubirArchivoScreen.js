@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Alert, Image, StyleSheet, View } from 'react-native';
 import {
   Button,
-  Card,
   Chip,
   HelperText,
   Icon,
@@ -25,6 +24,7 @@ import { forgetLocal } from '../services/fileCache';
 import { deleteFile, updateFile, uploadFile } from '../services/fileService';
 import { baseName, isPdf } from '../utils/files';
 import { friendlyError } from '../utils/firebaseErrors';
+import Panel from '../components/Panel';
 
 // Sube un documento o, con params.fileId, edita uno propio.
 // Con params.bookingId queda asociado a esa reserva y arranca visible para el grupo.
@@ -35,9 +35,13 @@ export default function SubirArchivoScreen({ navigation, route }) {
   const { files, loading, error } = useFiles(currentTrip && currentTrip.id, user.uid);
   const existing = params.fileId ? files.find((f) => f.id === params.fileId) : null;
 
+  if (!loading && !error && !(params.fileId && !existing)) {
+    return <FileForm navigation={navigation} existing={existing} initialBookingId={params.bookingId} />;
+  }
+
   return (
     <ScreenContainer>
-      <CollectionState loading={loading} error={error}>
+      <CollectionState loading={loading} error={error} skeleton="form" count={3}>
         {params.fileId && !existing ? (
           <EmptyState icon="file-remove-outline" title="Este archivo ya no existe" />
         ) : (
@@ -126,10 +130,16 @@ function FileForm({ navigation, existing, initialBookingId }) {
   };
 
   return (
-    <View>
+    <ScreenContainer
+      footer={
+        <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} contentStyle={{ height: 52 }}>
+          {existing ? 'Guardar cambios' : 'Subir'}
+        </Button>
+      }
+    >
       {existing ? null : (
-        <Card style={styles.picker} onPress={saving ? undefined : () => setChoosing(true)}>
-          <Card.Content style={styles.pickerContent}>
+        <Panel style={styles.picker} onPress={saving ? undefined : () => setChoosing(true)}>
+          <Panel.Content style={styles.pickerContent}>
             {picked && !isPdf(picked) ? (
               <Image source={{ uri: picked.uri }} style={styles.preview} resizeMode="contain" />
             ) : (
@@ -142,8 +152,8 @@ function FileForm({ navigation, existing, initialBookingId }) {
             <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center' }}>
               {picked ? 'Tocá para cambiarlo' : 'Tocá para elegir una foto o un PDF (hasta 10 MB)'}
             </Text>
-          </Card.Content>
-        </Card>
+          </Panel.Content>
+        </Panel>
       )}
 
       <TextInput
@@ -158,7 +168,7 @@ function FileForm({ navigation, existing, initialBookingId }) {
 
       {existing ? null : (
         <>
-          <Text variant="labelLarge" style={styles.label}>
+          <Text variant="titleSmall" style={styles.label}>
             ¿Quién lo ve?
           </Text>
           <SegmentedButtons
@@ -182,7 +192,7 @@ function FileForm({ navigation, existing, initialBookingId }) {
 
       {bookings.length && !isTicket ? (
         <>
-          <Text variant="labelLarge" style={styles.label}>
+          <Text variant="titleSmall" style={styles.label}>
             Reserva (opcional)
           </Text>
           <View style={styles.wrapRow}>
@@ -217,9 +227,6 @@ function FileForm({ navigation, existing, initialBookingId }) {
         </View>
       ) : null}
 
-      <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} style={{ marginTop: 16 }}>
-        {existing ? 'Guardar cambios' : 'Subir'}
-      </Button>
       {existing ? (
         <Button
           mode="text"
@@ -234,7 +241,7 @@ function FileForm({ navigation, existing, initialBookingId }) {
       ) : null}
 
       <SourceDialog visible={choosing} allowPdf onPicked={onPicked} onDismiss={() => setChoosing(false)} />
-    </View>
+    </ScreenContainer>
   );
 }
 
@@ -243,7 +250,7 @@ const styles = StyleSheet.create({
   pickerContent: { alignItems: 'center', gap: 10, paddingVertical: 24 },
   preview: { width: '100%', height: 200 },
   input: { marginBottom: 12 },
-  label: { marginTop: 4, marginBottom: 8 },
+  label: { marginTop: 16, marginBottom: 8 },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   progress: { marginTop: 12, gap: 6 },
   bar: { height: 8, borderRadius: 4 },

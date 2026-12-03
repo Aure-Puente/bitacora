@@ -22,7 +22,7 @@ export default function VotacionesScreen({ navigation }) {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.content}>
-        <CollectionState loading={loading} error={error}>
+        <CollectionState loading={loading} error={error} skeleton="cards" count={2}>
           {polls.length === 0 ? (
             <EmptyState
               icon="vote-outline"

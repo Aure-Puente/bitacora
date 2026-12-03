@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, StyleSheet } from 'react-native';
-import { Button, Card, Icon, SegmentedButtons, Text, useTheme } from 'react-native-paper';
+import { Button, Icon, SegmentedButtons, Text, useTheme } from 'react-native-paper';
 
 import BarList from '../components/BarList';
 import DayColumns from '../components/DayColumns';
@@ -11,11 +11,11 @@ import { categoryById } from '../constants/categories';
 import { useTrip } from '../context/TripContext';
 import { exportReport } from '../services/reportService';
 import { brand, palettes } from '../theme/colors';
-import { serif } from '../theme/fonts';
 import { tripDays } from '../utils/itinerary';
 import { friendlyError } from '../utils/firebaseErrors';
 import { formatCents } from '../utils/money';
 import { byCategory, byDay, byPerson } from '../utils/stats';
+import Panel from '../components/Panel';
 
 export default function GraficosScreen({ navigation }) {
   const theme = useTheme();
@@ -91,8 +91,8 @@ export default function GraficosScreen({ navigation }) {
       <Text variant="titleMedium" style={styles.title}>
         En qué se gastó
       </Text>
-      <Card>
-        <Card.Content>
+      <Panel>
+        <Panel.Content>
           <BarList
             items={categories.map((c) => {
               const category = categoryById(c.id);
@@ -105,8 +105,8 @@ export default function GraficosScreen({ navigation }) {
               };
             })}
           />
-        </Card.Content>
-      </Card>
+        </Panel.Content>
+      </Panel>
 
       <Text variant="titleMedium" style={styles.title}>
         Por persona
@@ -120,8 +120,8 @@ export default function GraficosScreen({ navigation }) {
         ]}
         style={styles.toggle}
       />
-      <Card>
-        <Card.Content>
+      <Panel>
+        <Panel.Content>
           <BarList
             items={people[personMode].map((p) => ({
               id: p.id,
@@ -131,8 +131,8 @@ export default function GraficosScreen({ navigation }) {
               left: <MemberAvatar member={membersById[p.id]} size={32} />,
             }))}
           />
-        </Card.Content>
-      </Card>
+        </Panel.Content>
+      </Panel>
       <Text variant="bodySmall" style={[styles.note, { color: theme.colors.onSurfaceVariant }]}>
         {personMode === 'consumed'
           ? 'Lo que le corresponde a cada uno según cómo se dividió cada gasto.'
@@ -142,8 +142,8 @@ export default function GraficosScreen({ navigation }) {
       <Text variant="titleMedium" style={styles.title}>
         Por día
       </Text>
-      <Card>
-        <Card.Content>
+      <Panel>
+        <Panel.Content>
           {spentOnTrip ? (
             <DayColumns days={daily.days} currency={currency} />
           ) : (
@@ -161,14 +161,14 @@ export default function GraficosScreen({ navigation }) {
               Después del viaje: {money(daily.after)}
             </Text>
           ) : null}
-        </Card.Content>
-      </Card>
+        </Panel.Content>
+      </Panel>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  title: { marginTop: 20, marginBottom: 8, fontFamily: serif },
+  title: { marginTop: 20, marginBottom: 8 },
   export: { alignSelf: 'flex-start' },
   toggle: { marginBottom: 12 },
   note: { marginTop: 8 },

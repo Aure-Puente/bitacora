@@ -19,9 +19,13 @@ export default function AgregarContactoScreen({ navigation, route }) {
   const contactId = route.params && route.params.contactId;
   const existing = contactId ? contacts.find((c) => c.id === contactId) : null;
 
+  if (!loading && !error && !(contactId && !existing)) {
+    return <ContactForm navigation={navigation} existing={existing} />;
+  }
+
   return (
     <ScreenContainer>
-      <CollectionState loading={loading} error={error}>
+      <CollectionState loading={loading} error={error} skeleton="form" count={3}>
         {contactId && !existing ? (
           <EmptyState icon="phone-off-outline" title="Este contacto ya no existe" />
         ) : (
@@ -82,7 +86,13 @@ function ContactForm({ navigation, existing }) {
   };
 
   return (
-    <View>
+    <ScreenContainer
+      footer={
+        <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} contentStyle={{ height: 52 }}>
+          {existing ? 'Guardar cambios' : 'Guardar contacto'}
+        </Button>
+      }
+    >
       <TextInput
         label="Nombre"
         mode="outlined"
@@ -119,9 +129,6 @@ function ContactForm({ navigation, existing }) {
         </HelperText>
       ) : null}
 
-      <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} style={{ marginTop: 8 }}>
-        {existing ? 'Guardar cambios' : 'Guardar contacto'}
-      </Button>
       {existing ? (
         <Button
           mode="text"
@@ -134,7 +141,7 @@ function ContactForm({ navigation, existing }) {
           Eliminar contacto
         </Button>
       ) : null}
-    </View>
+    </ScreenContainer>
   );
 }
 

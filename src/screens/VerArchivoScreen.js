@@ -67,7 +67,7 @@ export default function VerArchivoScreen({ navigation, route }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <CollectionState loading={loading} error={error}>
+      <CollectionState loading={loading} error={error} skeleton="detail">
         {!file ? (
           <EmptyState icon="image-off-outline" title="Este archivo ya no existe" />
         ) : (

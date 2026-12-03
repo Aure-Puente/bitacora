@@ -245,7 +245,13 @@ export default function AgregarGastoScreen({ navigation, route }) {
   };
 
   return (
-    <ScreenContainer>
+    <ScreenContainer
+      footer={
+        <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} contentStyle={{ height: 52 }}>
+          {existing ? 'Guardar cambios' : 'Guardar gasto'}
+        </Button>
+      }
+    >
       <TextInput
         label="¿Qué se pagó?"
         mode="outlined"
@@ -288,7 +294,7 @@ export default function AgregarGastoScreen({ navigation, route }) {
         </>
       ) : null}
 
-      <Text variant="labelLarge" style={styles.label}>
+      <Text variant="titleSmall" style={styles.label}>
         ¿Quién pagó?
       </Text>
       <View style={styles.wrapRow}>
@@ -300,7 +306,7 @@ export default function AgregarGastoScreen({ navigation, route }) {
         })}
       </View>
 
-      <Text variant="labelLarge" style={styles.label}>
+      <Text variant="titleSmall" style={styles.label}>
         ¿Cómo se divide?
       </Text>
       <SegmentedButtons
@@ -348,7 +354,7 @@ export default function AgregarGastoScreen({ navigation, route }) {
         </HelperText>
       ) : null}
 
-      <Text variant="labelLarge" style={styles.label}>
+      <Text variant="titleSmall" style={styles.label}>
         Categoría
       </Text>
       <View style={styles.wrapRow}>
@@ -369,7 +375,7 @@ export default function AgregarGastoScreen({ navigation, route }) {
         <DateTimeField label="Fecha" mode="date" value={date} onChange={setDate} />
       </View>
 
-      <Text variant="labelLarge" style={styles.label}>
+      <Text variant="titleSmall" style={styles.label}>
         Ticket (opcional)
       </Text>
       {newReceipt || receipt ? (
@@ -418,9 +424,6 @@ export default function AgregarGastoScreen({ navigation, route }) {
         </HelperText>
       ) : null}
 
-      <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} style={{ marginTop: 8 }}>
-        {existing ? 'Guardar cambios' : 'Guardar gasto'}
-      </Button>
       {existing ? (
         <Button
           mode="text"
@@ -443,6 +446,6 @@ const styles = StyleSheet.create({
   receipt: { width: 96, height: 96, borderRadius: 12 },
   progress: { height: 8, borderRadius: 4, marginTop: 12 },
   input: { marginBottom: 12 },
-  label: { marginTop: 8, marginBottom: 8 },
+  label: { marginTop: 16, marginBottom: 8 },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
 });

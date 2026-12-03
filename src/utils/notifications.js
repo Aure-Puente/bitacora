@@ -10,7 +10,7 @@ const MAX_PER_REQUEST = 100; // límite del servicio de Expo
 
 const nameOf = (membersById, uid) => (membersById[uid] && membersById[uid].displayName) || 'Alguien';
 const tokensOf = (member) => (member && Array.isArray(member.pushTokens) ? member.pushTokens : []);
-export const tripTitle = (trip) => `${trip.emoji || '🧭'} ${trip.name}`;
+export const tripTitle = (trip) => trip.name;
 
 // Un mensaje por cada celular de cada destinatario.
 function toMessages(uids, membersById, build) {

@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { Button, Card, Chip, Divider, IconButton, Text, useTheme } from 'react-native-paper';
+import { Button, Chip, Divider, IconButton, Text, useTheme } from 'react-native-paper';
 
 import usePlanPayments from '../hooks/usePlanPayments';
 import { useTrip } from '../context/TripContext';
 import { sendPush } from '../services/notificationService';
 import { addPayment, confirmPayment, deletePlan, removePayment, setReminderDay } from '../services/planService';
-import { serif } from '../theme/fonts';
+import { heading } from '../theme/fonts';
 import { friendlyError } from '../utils/firebaseErrors';
 import { installmentAmounts, remainingCents } from '../utils/installments';
 import { formatCents, formatMoney } from '../utils/money';
@@ -15,6 +15,7 @@ import { toCents } from '../utils/settle';
 import InstallmentBar from './InstallmentBar';
 import MemberAvatar from './MemberAvatar';
 import OptionsDialog from './OptionsDialog';
+import Panel from './Panel';
 
 const DAYS = Array.from({ length: 28 }, (_, i) => ({ value: i + 1, label: `Día ${i + 1}` }));
 
@@ -78,8 +79,8 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
   };
 
   return (
-    <Card style={styles.card}>
-      <Card.Content>
+    <Panel style={styles.card}>
+      <Panel.Content>
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
             <Text style={[styles.title, { color: theme.colors.primary }]}>{plan.title}</Text>
@@ -236,7 +237,7 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
             })}
           </View>
         ) : null}
-      </Card.Content>
+      </Panel.Content>
       <OptionsDialog
         visible={choosingDay}
         title="Día del recordatorio"
@@ -248,14 +249,14 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
         }}
         onDismiss={() => setChoosingDay(false)}
       />
-    </Card>
+    </Panel>
   );
 }
 
 const styles = StyleSheet.create({
   card: { marginBottom: 16 },
   header: { flexDirection: 'row', alignItems: 'flex-start' },
-  title: { fontFamily: serif, fontSize: 24 },
+  title: { fontFamily: heading, fontSize: 24 },
   reminder: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
   doneChip: { alignSelf: 'flex-start', marginTop: 8 },
   debtor: { marginTop: 14 },

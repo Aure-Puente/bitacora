@@ -2,7 +2,7 @@
 
 App de viajes en grupo: cuenta regresiva al vuelo, itinerario, votaciones, equipaje y tareas, gastos compartidos con calculadora de deudas, cuotas con confirmación y un tema (colores + ícono) distinto para cada viaje.
 
-**Stack:** Expo (SDK 58) · React Native · JavaScript puro · React Navigation (TabNavigator + Stack) · React Native Paper (tema claro/oscuro) · Firebase nativo con `@react-native-firebase` (Auth + Firestore + Storage) · EAS Build y EAS Update.
+**Stack:** Expo (SDK 58) · Manrope · Reanimated · react-native-svg · expo-linear-gradient · React Native · JavaScript puro · React Navigation (TabNavigator + Stack) · React Native Paper (tema claro/oscuro) · Firebase nativo con `@react-native-firebase` (Auth + Firestore + Storage) · EAS Build y EAS Update.
 
 ---
 
@@ -122,11 +122,24 @@ src/
 tests/                      pruebas de src/utils con node
 ```
 
+## Diseño
+
+- **Colores:** siempre la paleta de Bitácora (azul petróleo, crema y ámbar), en claro y oscuro (`src/theme/colors.js`). El color de cada viaje solo marca detalles: su ícono, una línea en la portada de Inicio y el borde de su tarjeta en "Mis viajes". Se elige con tonos sugeridos, barras de tono y luz, o escribiendo el HEX.
+- **Íconos de viaje:** de línea (Material Community Icons, `TRIP_ICONS` en `src/theme/tripThemes.js`). Los viajes creados con emoji muestran el ícono más parecido.
+- **Tipografía:** Manrope en toda la app (`src/theme/fonts.js`); cada peso es una familia, así que no se usa `fontWeight`.
+- **Medidas:** espacios y bordes comunes en `src/theme/tokens.js`.
+- **Orden:** Plan, Dinero y Reservas son tableros con una tarjeta por sección (con su estado: próxima actividad, equipaje 12/30, etc.); cada sección se abre como pantalla.
+- **Cargas:** skeletons con la forma de cada pantalla (`Skeleton`, `CollectionState`), también en Inicio y en el clima.
+- **Splash:** el nativo muestra la brújula y el animado (`SplashScreen`, con `react-native-svg` y Reanimated) dibuja el aro, gira la aguja al norte y muestra el nombre.
+- **Barra inferior:** propia (`TabBar`), flotante, con una píldora animada en la pestaña elegida.
+- **Tarjetas:** `Panel` (fondo de superficie, borde fino y esquinas de 22) en toda la app, igual que las del tablero.
+- **Formularios:** el botón principal queda fijo abajo (`footer` de `ScreenContainer`) y los grupos tienen título. Gastos se agrupa por día con el total de cada uno.
+
 ## Cómo funciona
 
 - **Splash:** splash nativo (ícono sobre fondo crema/azul noche) + `SplashScreen` en JS. Dura **2 segundos** como mínimo (`SPLASH_MS` en `App.js`) y espera a que Firebase restaure la sesión.
-- **Viajes:** cada viaje tiene nombre, emoji, colores (`primary` y `accent`), moneda, salida y regreso. Al abrir un viaje, toda la app se re-tematiza con sus colores. Se invita con un **código de 6 caracteres** (Ajustes → Código de invitación).
-- **Pestañas:** Inicio · Plan · Dinero · Reservas · Ajustes. En el código, `plans` y `planService` son los planes de **cuotas**; la pestaña Plan usa `activities`, `polls`, `checklistItems` y `tasks`.
+- **Viajes:** cada viaje tiene nombre, ícono, color, moneda, salida y regreso. Se invita con un **código de 6 caracteres** (Ajustes → Código de invitación).
+- **Pestañas:** Inicio · Plan · Dinero · Reservas · Ajustes. Plan abre Itinerario, Votaciones, Equipaje, Tareas y Diario; Dinero abre Gastos, Saldos, Cuotas y Gráficos; Reservas abre Reservas, Documentos, Contactos y Álbum. En el código, `plans` y `planService` son los planes de **cuotas**; la pestaña Plan usa `activities`, `polls`, `checklistItems` y `tasks`.
 - **Inicio:** cuenta regresiva hasta el vuelo; durante el viaje muestra "Día X de Y"; después, un aviso para saldar cuentas. También la próxima actividad y el resumen de tareas.
 - **Itinerario:** un día por chip, de la salida al regreso. Las actividades se reordenan arrastrando la manija; las nuevas con hora se ubican solas. **Ideas** es la lista de deseos (actividades sin día) y "Asignar día" las pasa al itinerario. Si cambian las fechas del viaje, lo que quede afuera aparece en "Fuera de las fechas".
 - **Votaciones:** un voto por persona, que se puede cambiar hasta que quien la creó la cierra. Los votos se ven con nombre. La opción ganadora se puede llevar al itinerario (si hay empate, se elige).
@@ -151,7 +164,7 @@ tests/                      pruebas de src/utils con node
 - **Clima:** en Inicio, el del destino con [Open-Meteo](https://open-meteo.com/) (gratis para uso no comercial, hay que citarlo). Busca el lugar por "Ciudad, País"; muestra los días del viaje cuando ya hay pronóstico (hasta 16 días antes). Guarda la última respuesta para verla sin señal.
 - **Diario:** en Plan, notas y fotos de cada día. Lo ve todo el grupo y cada uno edita lo suyo. Las fotos quedan también en el álbum.
 - **El viaje en números:** datos curiosos (quién pagó más, el día más caro, comidas pagadas, fotos…). Aparece en Inicio al terminar el viaje y en Dinero → Gráficos.
-- **Tipografía:** Fraunces para títulos y números (`src/theme/fonts.js`). Se carga al abrir; si falla, usa la del sistema.
+- **Tipografía:** Manrope (ver Diseño).
 - **Saldos:** saldo neto por persona y la lista **mínima de transferencias** para dejar todo en cero. "Marcar como pagado" registra el pago y recalcula. Todo se calcula en centavos para evitar errores de redondeo.
 - **Cuotas:** los montos se calculan en centavos y los sueltos van en las primeras cuotas. Alguien pagó por todos (ej. Valentín los vuelos). Se crea un plan (total, cantidad de cuotas, participantes) y cada deudor tiene su barra de progreso. El deudor toca **"Pagué una cuota"** → queda *pendiente* (color de acento) → quien cobró toca **OK** y pasa a *confirmada*. Las reglas de Firestore impiden que alguien confirme sus propias cuotas.
 
@@ -169,7 +182,7 @@ tests/                      pruebas de src/utils con node
 ```
 users/{uid}                        perfil básico
 tripCodes/{CÓDIGO}                 { tripId, ownerId }  (solo lectura exacta, no se puede listar)
-trips/{tripId}                     { name, destination, emoji, theme{primary,accent}, currency,
+trips/{tripId}                     { name, destination, icon, theme{primary,accent}, currency,
                                      departureAt, returnAt, ownerId, memberIds[], code,
                                      departureBookingId?, albumUrl?, budget? }
   members/{uid}                    { displayName, email, color, photoURL, pushTokens[] }

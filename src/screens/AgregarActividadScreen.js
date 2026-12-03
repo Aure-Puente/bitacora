@@ -5,7 +5,7 @@ import { Button, HelperText, SegmentedButtons, Text, TextInput, useTheme } from 
 import CollectionState from '../components/CollectionState';
 import EmptyState from '../components/EmptyState';
 import ScreenContainer from '../components/ScreenContainer';
-import SelectorChips from '../components/SelectorChips';
+import DayStrip from '../components/DayStrip';
 import TimeField from '../components/TimeField';
 import { ACTIVITY_STATUS } from '../constants/activityStatus';
 import { useAuth } from '../context/AuthContext';
@@ -13,7 +13,7 @@ import { useTrip } from '../context/TripContext';
 import useActivities from '../hooks/useActivities';
 import { deleteActivity, saveActivity } from '../services/activityService';
 import { friendlyError } from '../utils/firebaseErrors';
-import { formatDayShort, insertOrder, normalizeUrl, tripDays } from '../utils/itinerary';
+import { insertOrder, normalizeUrl, tripDays } from '../utils/itinerary';
 
 const NO_DAY = 'ideas';
 
@@ -26,9 +26,13 @@ export default function AgregarActividadScreen({ navigation, route }) {
   const existing = params.activityId ? activities.find((a) => a.id === params.activityId) : null;
 
   // El formulario se arma cuando ya está el dato a editar.
+  if (!loading && !error && !(params.activityId && !existing)) {
+    return <ActivityForm navigation={navigation} params={params} existing={existing} activities={activities} />;
+  }
+
   return (
     <ScreenContainer>
-      <CollectionState loading={loading} error={error}>
+      <CollectionState loading={loading} error={error} skeleton="form">
         {params.activityId && !existing ? (
           <EmptyState icon="map-marker-off-outline" title="Esta actividad ya no existe" />
         ) : (
@@ -58,10 +62,7 @@ function ActivityForm({ navigation, params, existing, activities }) {
     const days = tripDays(currentTrip.departureAt, currentTrip.returnAt);
     // Si quedó fuera de las fechas del viaje, su día igual aparece en la lista.
     if (existing && existing.day && !days.includes(existing.day)) days.push(existing.day);
-    return [
-      { value: NO_DAY, label: 'Sin día (idea)', icon: 'lightbulb-outline' },
-      ...days.map((d) => ({ value: d, label: formatDayShort(d) })),
-    ];
+    return days;
   }, [currentTrip.departureAt, currentTrip.returnAt, existing]);
 
   const onSave = async () => {
@@ -114,7 +115,13 @@ function ActivityForm({ navigation, params, existing, activities }) {
   };
 
   return (
-    <View>
+    <ScreenContainer
+      footer={
+        <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} contentStyle={{ height: 52 }}>
+          {existing ? 'Guardar cambios' : 'Guardar'}
+        </Button>
+      }
+    >
       <TextInput
         label="¿Qué van a hacer?"
         mode="outlined"
@@ -125,15 +132,17 @@ function ActivityForm({ navigation, params, existing, activities }) {
         style={styles.input}
       />
 
-      <Text variant="labelLarge" style={styles.label}>
+      <Text variant="titleSmall" style={styles.label}>
         Día
       </Text>
-      <SelectorChips
-        items={dayItems}
-        value={day || NO_DAY}
-        onChange={(v) => setDay(v === NO_DAY ? null : v)}
-        style={styles.days}
-      />
+      <View style={styles.days}>
+        <DayStrip
+          days={dayItems}
+          value={day || NO_DAY}
+          onChange={(v) => setDay(v === NO_DAY ? null : v)}
+          extra={[{ value: NO_DAY, label: 'Sin día', icon: 'lightbulb-outline' }]}
+        />
+      </View>
       <TimeField label="Hora (opcional)" value={time} onChange={setTime} />
 
       <TextInput
@@ -169,7 +178,7 @@ function ActivityForm({ navigation, params, existing, activities }) {
         style={styles.input}
       />
 
-      <Text variant="labelLarge" style={styles.label}>
+      <Text variant="titleSmall" style={styles.label}>
         Estado
       </Text>
       <SegmentedButtons
@@ -184,9 +193,6 @@ function ActivityForm({ navigation, params, existing, activities }) {
         </HelperText>
       ) : null}
 
-      <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} style={{ marginTop: 16 }}>
-        {existing ? 'Guardar cambios' : 'Guardar'}
-      </Button>
       {existing ? (
         <Button
           mode="text"
@@ -199,12 +205,12 @@ function ActivityForm({ navigation, params, existing, activities }) {
           Eliminar
         </Button>
       ) : null}
-    </View>
+    </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
   input: { marginBottom: 12 },
-  label: { marginTop: 4, marginBottom: 4 },
+  label: { marginTop: 16, marginBottom: 8 },
   days: { marginHorizontal: -16, marginBottom: 8 },
 });

@@ -19,9 +19,13 @@ export default function AgregarTareaScreen({ navigation, route }) {
   const taskId = route.params && route.params.taskId;
   const existing = taskId ? tasks.find((t) => t.id === taskId) : null;
 
+  if (!loading && !error && !(taskId && !existing)) {
+    return <TaskForm navigation={navigation} existing={existing} />;
+  }
+
   return (
     <ScreenContainer>
-      <CollectionState loading={loading} error={error}>
+      <CollectionState loading={loading} error={error} skeleton="form" count={2}>
         {taskId && !existing ? (
           <EmptyState icon="format-list-checks" title="Esta tarea ya no existe" />
         ) : (
@@ -77,7 +81,13 @@ function TaskForm({ navigation, existing }) {
   };
 
   return (
-    <View>
+    <ScreenContainer
+      footer={
+        <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} contentStyle={{ height: 52 }}>
+          {existing ? 'Guardar cambios' : 'Guardar tarea'}
+        </Button>
+      }
+    >
       <TextInput
         label="¿Qué hay que hacer?"
         mode="outlined"
@@ -88,7 +98,7 @@ function TaskForm({ navigation, existing }) {
         style={styles.input}
       />
 
-      <Text variant="labelLarge" style={styles.label}>
+      <Text variant="titleSmall" style={styles.label}>
         ¿Quién se encarga?
       </Text>
       <View style={styles.wrapRow}>
@@ -109,9 +119,6 @@ function TaskForm({ navigation, existing }) {
         </HelperText>
       ) : null}
 
-      <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} style={{ marginTop: 16 }}>
-        {existing ? 'Guardar cambios' : 'Guardar tarea'}
-      </Button>
       {existing ? (
         <Button
           mode="text"
@@ -124,12 +131,12 @@ function TaskForm({ navigation, existing }) {
           Eliminar tarea
         </Button>
       ) : null}
-    </View>
+    </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
   input: { marginBottom: 12 },
-  label: { marginTop: 4, marginBottom: 8 },
+  label: { marginTop: 16, marginBottom: 8 },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import {
-  Card,
   Checkbox,
   Chip,
   Divider,
@@ -24,6 +23,7 @@ import useChecklist from '../hooks/useChecklist';
 import { addChecklistItems, deleteChecklistItem, setChecklistItemDone } from '../services/checklistService';
 import { itemsOfList, missingFromTemplate, progressOf } from '../utils/checklist';
 import { friendlyError } from '../utils/firebaseErrors';
+import Panel from '../components/Panel';
 
 const SHARED = 'shared';
 const showError = (e) => Alert.alert('Ups', friendlyError(e));
@@ -146,7 +146,7 @@ export default function EquipajeScreen() {
               }
             />
           ) : (
-            <Card>
+            <Panel>
               {list.map((item, i) => (
                 <View key={item.id}>
                   {i > 0 ? <Divider /> : null}
@@ -192,7 +192,7 @@ export default function EquipajeScreen() {
                   />
                 </View>
               ))}
-            </Card>
+            </Panel>
           )}
         </CollectionState>
       </ScrollView>

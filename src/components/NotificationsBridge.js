@@ -8,6 +8,9 @@ import { useTrip } from '../context/TripContext';
 import { navigationRef } from '../navigation/navigationRef';
 import { registerDevice, setupNotifications } from '../services/notificationService';
 
+// Sección del aviso -> pantalla que se abre.
+const SCREENS = { gastos: 'Gastos', cuotas: 'Cuotas', saldos: 'Saldos' };
+
 // Registra este celular para recibir avisos y, al tocar uno, abre el viaje y la sección.
 export default function NotificationsBridge({ navReady }) {
   const { user } = useAuth();
@@ -36,8 +39,8 @@ export default function NotificationsBridge({ navReady }) {
     if (currentTripId !== data.tripId) selectTrip(data.tripId);
     navigationRef.dispatch(
       CommonActions.reset({
-        index: 0,
-        routes: [{ name: 'Main', state: { routes: [{ name: data.tab || 'Inicio', params: { seccion: data.seccion } }] } }],
+        index: SCREENS[data.seccion] ? 1 : 0,
+        routes: [{ name: 'Main' }, ...(SCREENS[data.seccion] ? [{ name: SCREENS[data.seccion] }] : [])],
       })
     );
   }, [response, uid, navReady, trips, currentTripId, selectTrip]);

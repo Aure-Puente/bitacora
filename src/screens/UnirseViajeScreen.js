@@ -4,7 +4,7 @@ import { Button, HelperText, Text, TextInput, useTheme } from 'react-native-pape
 
 import ScreenContainer from '../components/ScreenContainer';
 import { useTrip } from '../context/TripContext';
-import { serif } from '../theme/fonts';
+import { heading } from '../theme/fonts';
 import { friendlyError } from '../utils/firebaseErrors';
 
 export default function UnirseViajeScreen({ navigation }) {
@@ -27,7 +27,13 @@ export default function UnirseViajeScreen({ navigation }) {
   };
 
   return (
-    <ScreenContainer>
+    <ScreenContainer
+      footer={
+        <Button mode="contained" onPress={onJoin} loading={loading} disabled={loading || code.trim().length < 4} contentStyle={{ height: 52 }}>
+          Unirme
+        </Button>
+      }
+    >
       <Text style={[styles.title, { color: theme.colors.primary }]}>Sumate a un viaje</Text>
       <Text variant="bodyMedium" style={[styles.subtitle, { color: theme.colors.onSurfaceVariant }]}>
         Pedile el código de invitación a quien armó el viaje. Lo encuentra en Ajustes.
@@ -51,15 +57,12 @@ export default function UnirseViajeScreen({ navigation }) {
         </HelperText>
       ) : null}
 
-      <Button mode="contained" onPress={onJoin} loading={loading} disabled={loading || code.trim().length < 4}>
-        Unirme
-      </Button>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  title: { fontFamily: serif, fontSize: 28, marginTop: 8 },
+  title: { fontFamily: heading, fontSize: 28, marginTop: 8 },
   subtitle: { marginTop: 6, marginBottom: 20 },
   input: { marginBottom: 12 },
   codeInput: { fontSize: 22, letterSpacing: 4, textAlign: 'center' },

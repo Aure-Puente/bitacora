@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
-import { Button, Card, Chip, Icon, IconButton, Text, useTheme } from 'react-native-paper';
+import { Button, Chip, Icon, IconButton, Text, useTheme } from 'react-native-paper';
 
 import { closePoll, deletePoll, votePoll } from '../services/pollService';
-import { serif } from '../theme/fonts';
+import { heading } from '../theme/fonts';
 import { friendlyError } from '../utils/firebaseErrors';
 import { tallyPoll } from '../utils/polls';
 import MemberAvatar from './MemberAvatar';
 import OptionsDialog from './OptionsDialog';
+import Panel from './Panel';
 
 const showError = (e) => Alert.alert('Ups', friendlyError(e));
 
@@ -46,8 +47,8 @@ export default function PollCard({ poll, tripId, myUid, membersById, memberCount
   };
 
   return (
-    <Card style={styles.card}>
-      <Card.Content>
+    <Panel style={styles.card}>
+      <Panel.Content>
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
             <Text style={[styles.question, { color: theme.colors.primary }]}>{poll.question}</Text>
@@ -133,7 +134,7 @@ export default function PollCard({ poll, tripId, myUid, membersById, memberCount
             </Button>
           ) : null}
         </View>
-      </Card.Content>
+      </Panel.Content>
 
       <OptionsDialog
         visible={choosing}
@@ -145,14 +146,14 @@ export default function PollCard({ poll, tripId, myUid, membersById, memberCount
         }}
         onDismiss={() => setChoosing(false)}
       />
-    </Card>
+    </Panel>
   );
 }
 
 const styles = StyleSheet.create({
   card: { marginBottom: 16 },
   header: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 12 },
-  question: { fontFamily: serif, fontSize: 20, marginBottom: 2 },
+  question: { fontFamily: heading, fontSize: 20, marginBottom: 2 },
   option: { borderWidth: 1, borderRadius: 14, marginBottom: 8, overflow: 'hidden' },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
   optionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 12 },

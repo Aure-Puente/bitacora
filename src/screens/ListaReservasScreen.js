@@ -10,7 +10,6 @@ import { useAuth } from '../context/AuthContext';
 import { useTrip } from '../context/TripContext';
 import useBookings from '../hooks/useBookings';
 import useFiles from '../hooks/useFiles';
-import { serif } from '../theme/fonts';
 import { splitBookings } from '../utils/bookings';
 import { filesOfBooking } from '../utils/files';
 import { dayKey, formatDayRelative } from '../utils/itinerary';
@@ -53,7 +52,7 @@ export default function ListaReservasScreen({ navigation }) {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.content}>
-        <CollectionState loading={loading} error={error}>
+        <CollectionState loading={loading} error={error} skeleton="cards" count={3}>
           {bookings.length === 0 ? (
             <EmptyState
               icon="ticket-confirmation-outline"
@@ -96,7 +95,7 @@ export default function ListaReservasScreen({ navigation }) {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingBottom: 100 },
   group: { gap: 10, marginBottom: 16 },
-  title: { marginTop: 4, fontFamily: serif },
+  title: { marginTop: 4 },
   past: { marginTop: 8, marginBottom: 8 },
   fab: { position: 'absolute', right: 16, bottom: 16 },
 });

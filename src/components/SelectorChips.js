@@ -28,6 +28,7 @@ export default function SelectorChips({ items, value, onChange, style }) {
       <ScrollView
         ref={scrollRef}
         horizontal
+        style={{ flexGrow: 0 }}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"

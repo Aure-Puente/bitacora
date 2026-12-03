@@ -1,22 +1,25 @@
 import React from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { Button, Card, Divider, IconButton, List, Text, useTheme } from 'react-native-paper';
+import { Button, Divider, IconButton, List, Text, useTheme } from 'react-native-paper';
 
 import EmptyState from '../components/EmptyState';
 import MemberAvatar from '../components/MemberAvatar';
 import ScreenContainer from '../components/ScreenContainer';
+import Skeleton from '../components/Skeleton';
 import { useAuth } from '../context/AuthContext';
 import { useTrip } from '../context/TripContext';
 import { addSettlement, deleteSettlement } from '../services/expenseService';
-import { serif } from '../theme/fonts';
+import { heading } from '../theme/fonts';
 import { formatDate } from '../utils/dates';
 import { friendlyError } from '../utils/firebaseErrors';
 import { formatCents } from '../utils/money';
+import Panel from '../components/Panel';
 
 export default function SaldosScreen() {
   const theme = useTheme();
   const { user } = useAuth();
-  const { currentTrip, members, membersById, balances, transfers, settlements, expenses, currency } = useTrip();
+  const { currentTrip, members, membersById, balances, transfers, settlements, expenses, currency, expensesLoading } =
+    useTrip();
 
   const nameOf = (id) => (membersById[id] && membersById[id].displayName) || 'Alguien';
   const sorted = [...members].sort((a, b) => (balances[b.uid || b.id] || 0) - (balances[a.uid || a.id] || 0));
@@ -58,6 +61,14 @@ export default function SaldosScreen() {
     ]);
   };
 
+  if (expensesLoading) {
+    return (
+      <ScreenContainer>
+        <Skeleton variant="list" count={4} padded={false} />
+      </ScreenContainer>
+    );
+  }
+
   if (expenses.length === 0 && settlements.length === 0) {
     return (
       <ScreenContainer>
@@ -75,7 +86,7 @@ export default function SaldosScreen() {
       <Text variant="titleMedium" style={styles.title}>
         Cómo está cada uno
       </Text>
-      <Card>
+      <Panel>
         {sorted.map((m, i) => {
           const id = m.uid || m.id;
           const b = balances[id] || 0;
@@ -100,21 +111,21 @@ export default function SaldosScreen() {
             </View>
           );
         })}
-      </Card>
+      </Panel>
 
       <Text variant="titleMedium" style={styles.title}>
         Para dejar todo en cero
       </Text>
       {transfers.length === 0 ? (
-        <Card>
-          <Card.Content>
+        <Panel>
+          <Panel.Content>
             <Text>Están todos a mano 🎉</Text>
-          </Card.Content>
-        </Card>
+          </Panel.Content>
+        </Panel>
       ) : (
         transfers.map((t) => (
-          <Card key={`${t.from}-${t.to}`} style={{ marginBottom: 10 }}>
-            <Card.Content>
+          <Panel key={`${t.from}-${t.to}`} style={{ marginBottom: 10 }}>
+            <Panel.Content>
               <View style={styles.people}>
                 <MemberAvatar member={membersById[t.from]} size={28} />
                 <Text variant="titleMedium">{nameOf(t.from)} →</Text>
@@ -127,8 +138,8 @@ export default function SaldosScreen() {
               <Button mode="contained-tonal" icon="check" onPress={() => onSettle(t)} style={{ alignSelf: 'flex-start' }}>
                 Marcar como pagado
               </Button>
-            </Card.Content>
-          </Card>
+            </Panel.Content>
+          </Panel>
         ))
       )}
 
@@ -137,7 +148,7 @@ export default function SaldosScreen() {
           <Text variant="titleMedium" style={styles.title}>
             Pagos registrados
           </Text>
-          <Card>
+          <Panel>
             {settlements.map((s, i) => (
               <View key={s.id}>
                 {i > 0 ? <Divider /> : null}
@@ -158,7 +169,7 @@ export default function SaldosScreen() {
                 />
               </View>
             ))}
-          </Card>
+          </Panel>
         </>
       ) : null}
     </ScreenContainer>
@@ -166,7 +177,7 @@ export default function SaldosScreen() {
 }
 
 const styles = StyleSheet.create({
-  title: { marginTop: 20, marginBottom: 8, fontFamily: serif },
+  title: { marginTop: 20, marginBottom: 8 },
   people: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  amount: { fontFamily: serif, fontSize: 28, marginVertical: 6 },
+  amount: { fontFamily: heading, fontSize: 28, marginVertical: 6 },
 });

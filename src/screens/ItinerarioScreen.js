@@ -7,12 +7,11 @@ import CollectionState from '../components/CollectionState';
 import DraggableList from '../components/DraggableList';
 import EmptyState from '../components/EmptyState';
 import OptionsDialog from '../components/OptionsDialog';
-import SelectorChips from '../components/SelectorChips';
+import DayStrip from '../components/DayStrip';
 import { ACTIVITY_STATUS } from '../constants/activityStatus';
 import { useTrip } from '../context/TripContext';
 import useActivities from '../hooks/useActivities';
 import { saveActivityOrder, setActivityDay, setActivityStatus } from '../services/activityService';
-import { serif } from '../theme/fonts';
 import { friendlyError } from '../utils/firebaseErrors';
 import {
   dayKey,
@@ -55,13 +54,6 @@ export default function ItinerarioScreen({ navigation }) {
       ? selected
       : days[0] || IDEAS;
 
-  const selectorItems = [
-    { value: IDEAS, label: ideas.length ? `Ideas (${ideas.length})` : 'Ideas', icon: 'lightbulb-outline' },
-    ...days.map((d) => ({ value: d, label: formatDayShort(d) })),
-    ...(outOfRange.length
-      ? [{ value: OUTSIDE, label: `Fuera de las fechas (${outOfRange.length})`, icon: 'calendar-alert' }]
-      : []),
-  ];
 
   const isDay = view !== IDEAS && view !== OUTSIDE;
   const list = view === IDEAS ? ideas : view === OUTSIDE ? outOfRange : byDay[view];
@@ -100,12 +92,21 @@ export default function ItinerarioScreen({ navigation }) {
 
   return (
     <View style={{ flex: 1 }}>
-      <SelectorChips items={selectorItems} value={view} onChange={setSelected} />
+      <DayStrip
+        days={days}
+        value={view}
+        onChange={setSelected}
+        counts={Object.fromEntries(days.map((d) => [d, byDay[d].length]))}
+        extra={[
+          { value: IDEAS, label: 'Ideas', icon: 'lightbulb-outline', count: ideas.length },
+          ...(outOfRange.length ? [{ value: OUTSIDE, label: 'Afuera', icon: 'calendar-alert', count: outOfRange.length }] : []),
+        ]}
+      />
       <ScrollView contentContainerStyle={styles.content} scrollEnabled={!dragging}>
         <Text variant="titleMedium" style={styles.title}>
           {view === IDEAS ? 'Lista de deseos' : view === OUTSIDE ? 'Fuera de las fechas del viaje' : formatDayLong(view)}
         </Text>
-        <CollectionState loading={loading} error={error}>
+        <CollectionState loading={loading} error={error} skeleton="cards" count={3}>
           {list.length === 0 ? (
             <EmptyState
               icon={isDay ? 'map-marker-plus-outline' : 'lightbulb-outline'}
@@ -164,6 +165,6 @@ export default function ItinerarioScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingBottom: 100 },
-  title: { marginTop: 4, marginBottom: 10, fontFamily: serif },
+  title: { marginTop: 4, marginBottom: 10 },
   fab: { position: 'absolute', right: 16, bottom: 16 },
 });

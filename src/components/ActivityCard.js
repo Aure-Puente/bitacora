@@ -1,9 +1,10 @@
 import React from 'react';
 import { Alert, Linking, StyleSheet, View } from 'react-native';
-import { Button, Card, Chip, Text, useTheme } from 'react-native-paper';
+import { Button, Chip, Text, useTheme } from 'react-native-paper';
 
 import { statusById } from '../constants/activityStatus';
 import { formatDayLong, mapsLink } from '../utils/itinerary';
+import Panel from './Panel';
 
 // Una actividad o idea. `handle` es la manija para arrastrarla (opcional).
 export default function ActivityCard({ activity, destination, handle, showDay, onPress, onStatus, onAssign }) {
@@ -24,7 +25,7 @@ export default function ActivityCard({ activity, destination, handle, showDay, o
   };
 
   return (
-    <Card onPress={onPress}>
+    <Panel onPress={onPress}>
       <View style={styles.row}>
         <View style={styles.body}>
           {when ? (
@@ -72,7 +73,7 @@ export default function ActivityCard({ activity, destination, handle, showDay, o
         </View>
         {handle}
       </View>
-    </Card>
+    </Panel>
   );
 }
 

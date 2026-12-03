@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, Card, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
 
 import MemberChip from '../components/MemberChip';
 import ScreenContainer from '../components/ScreenContainer';
@@ -12,6 +12,7 @@ import { installmentAmounts } from '../utils/installments';
 import { formatCents, parseAmount } from '../utils/money';
 import { DEFAULT_REMINDER_DAY } from '../utils/notifications';
 import { splitCents, toCents } from '../utils/settle';
+import Panel from '../components/Panel';
 
 // Plan de cuotas: quien pagó (por ej. Valentín los vuelos) y cuánto le devuelve cada uno, en N cuotas.
 export default function CrearCuotasScreen({ navigation }) {
@@ -94,7 +95,13 @@ export default function CrearCuotasScreen({ navigation }) {
   };
 
   return (
-    <ScreenContainer>
+    <ScreenContainer
+      footer={
+        <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} contentStyle={{ height: 52 }}>
+          Crear plan
+        </Button>
+      }
+    >
       <TextInput
         label="Nombre del plan"
         mode="outlined"
@@ -132,7 +139,7 @@ export default function CrearCuotasScreen({ navigation }) {
         Ese día de cada mes, a quienes deben les llega un recordatorio con lo que falta.
       </HelperText>
 
-      <Text variant="labelLarge" style={styles.label}>
+      <Text variant="titleSmall" style={styles.label}>
         ¿Quién pagó?
       </Text>
       <View style={styles.wrapRow}>
@@ -144,7 +151,7 @@ export default function CrearCuotasScreen({ navigation }) {
         })}
       </View>
 
-      <Text variant="labelLarge" style={styles.label}>
+      <Text variant="titleSmall" style={styles.label}>
         ¿Quiénes participan?
       </Text>
       <View style={styles.wrapRow}>
@@ -166,15 +173,15 @@ export default function CrearCuotasScreen({ navigation }) {
       </HelperText>
 
       {validTotal && validInstallments && debtorIds.length ? (
-        <Card style={{ marginTop: 8, backgroundColor: theme.colors.primaryContainer }}>
-          <Card.Content>
+        <Panel style={{ marginTop: 8, backgroundColor: theme.colors.primaryContainer }}>
+          <Panel.Content>
             <Text variant="titleSmall" style={{ color: theme.colors.onPrimaryContainer }}>
               Cada uno que devuelve paga {formatCents(share, currency)} en{' '}
               {installments === 1 ? '1 cuota' : `${installments} cuotas`} de{' '}
               {formatCents(installmentAmounts(share, installments)[0], currency)}.
             </Text>
-          </Card.Content>
-        </Card>
+          </Panel.Content>
+        </Panel>
       ) : null}
 
       {error ? (
@@ -183,15 +190,12 @@ export default function CrearCuotasScreen({ navigation }) {
         </HelperText>
       ) : null}
 
-      <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} style={{ marginTop: 16 }}>
-        Crear plan
-      </Button>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
   input: { marginBottom: 12 },
-  label: { marginTop: 8, marginBottom: 8 },
+  label: { marginTop: 16, marginBottom: 8 },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
 });

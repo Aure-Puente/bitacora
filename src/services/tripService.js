@@ -27,7 +27,7 @@ async function freshCode() {
 
 export async function createTrip(
   user,
-  { name, destination, emoji, theme, currency, departureAt, returnAt }
+  { name, destination, icon, theme, currency, departureAt, returnAt }
 ) {
   ensureOnline('crear un viaje');
   const code = await freshCode();
@@ -37,7 +37,7 @@ export async function createTrip(
   batch.set(tripRef, {
     name: name.trim(),
     destination: (destination || '').trim(),
-    emoji,
+    icon,
     theme: { primary: theme.primary, accent: theme.accent },
     currency,
     departureAt: Timestamp.fromDate(departureAt),
@@ -58,12 +58,12 @@ export async function createTrip(
 // unlinkDeparture: se cambió la salida a mano, así que deja de seguir al vuelo de Reservas.
 export function updateTrip(
   tripId,
-  { name, destination, emoji, theme, departureAt, returnAt, unlinkDeparture }
+  { name, destination, icon, theme, departureAt, returnAt, unlinkDeparture }
 ) {
   return updateDoc(doc(db, 'trips', tripId), {
     name: name.trim(),
     destination: (destination || '').trim(),
-    emoji,
+    icon,
     theme: { primary: theme.primary, accent: theme.accent },
     departureAt: Timestamp.fromDate(departureAt),
     returnAt: Timestamp.fromDate(returnAt),

@@ -1,19 +1,19 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Card, FAB, Text, useTheme } from 'react-native-paper';
+import { FAB, Text, useTheme } from 'react-native-paper';
 
 import CollectionState from '../components/CollectionState';
 import EmptyState from '../components/EmptyState';
 import MemberAvatar from '../components/MemberAvatar';
-import SelectorChips from '../components/SelectorChips';
+import DayStrip from '../components/DayStrip';
 import StorageImage from '../components/StorageImage';
 import { useAuth } from '../context/AuthContext';
 import { useTrip } from '../context/TripContext';
 import useFiles from '../hooks/useFiles';
 import useJournal from '../hooks/useJournal';
-import { serif } from '../theme/fonts';
 import { formatTime } from '../utils/dates';
-import { dayKey, formatDayLong, formatDayShort, tripDays } from '../utils/itinerary';
+import { dayKey, formatDayLong, tripDays } from '../utils/itinerary';
+import Panel from '../components/Panel';
 
 // Diario del viaje: notas y fotos de cada día, de todo el grupo.
 export default function DiarioScreen({ navigation }) {
@@ -44,16 +44,12 @@ export default function DiarioScreen({ navigation }) {
 
   return (
     <View style={{ flex: 1 }}>
-      <SelectorChips
-        items={days.map((d) => ({ value: d, label: counts[d] ? `${formatDayShort(d)} · ${counts[d]}` : formatDayShort(d) }))}
-        value={day}
-        onChange={setSelected}
-      />
+      <DayStrip days={days} value={day} onChange={setSelected} counts={counts} />
       <ScrollView contentContainerStyle={styles.content}>
         <Text variant="titleMedium" style={styles.title}>
           {formatDayLong(day)}
         </Text>
-        <CollectionState loading={loading} error={error}>
+        <CollectionState loading={loading} error={error} skeleton="cards" count={2}>
           {list.length === 0 ? (
             <EmptyState
               icon="notebook-edit-outline"
@@ -68,12 +64,12 @@ export default function DiarioScreen({ navigation }) {
               const author = membersById[entry.authorId];
               const mine = entry.authorId === user.uid;
               return (
-                <Card
+                <Panel
                   key={entry.id}
                   style={styles.card}
                   onPress={mine ? () => navigation.navigate('EntradaDiario', { entryId: entry.id }) : undefined}
                 >
-                  <Card.Content>
+                  <Panel.Content>
                     <View style={styles.author}>
                       <MemberAvatar member={author} size={28} />
                       <Text variant="labelLarge" style={{ flex: 1 }}>
@@ -97,8 +93,8 @@ export default function DiarioScreen({ navigation }) {
                         <StorageImage path={photo.thumbPath} style={styles.photo} />
                       </Pressable>
                     ) : null}
-                  </Card.Content>
-                </Card>
+                  </Panel.Content>
+                </Panel>
               );
             })
           )}
@@ -119,7 +115,7 @@ export default function DiarioScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingBottom: 100 },
-  title: { marginTop: 4, marginBottom: 10, fontFamily: serif },
+  title: { marginTop: 4, marginBottom: 10 },
   card: { marginBottom: 12 },
   author: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   text: { marginTop: 10 },

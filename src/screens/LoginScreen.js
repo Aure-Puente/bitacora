@@ -1,19 +1,16 @@
 import React, { useState } from 'react';
-import { Image, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Divider, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
 
+import CompassMark from '../components/CompassMark';
 import { isFirebaseConfigured } from '../config/firebaseConfig';
 import { useAuth } from '../context/AuthContext';
-import { useThemeMode } from '../context/ThemeContext';
-import { serif } from '../theme/fonts';
+import { heading } from '../theme/fonts';
 import { friendlyError } from '../utils/firebaseErrors';
 
-const LOGO_LIGHT = require('../../assets/splash-icon.png');
-const LOGO_DARK = require('../../assets/splash-icon-dark.png');
 
 export default function LoginScreen({ navigation }) {
   const theme = useTheme();
-  const { isDark } = useThemeMode();
   const { login, loginWithGoogle, resetPassword } = useAuth();
 
   const [email, setEmail] = useState('');
@@ -75,7 +72,9 @@ export default function LoginScreen({ navigation }) {
       behavior="padding"
     >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Image source={isDark ? LOGO_DARK : LOGO_LIGHT} style={styles.logo} resizeMode="contain" />
+        <View style={styles.logo}>
+          <CompassMark size={96} />
+        </View>
         <Text style={[styles.title, { color: theme.colors.primary }]}>Bitácora</Text>
         <Text variant="bodyMedium" style={[styles.subtitle, { color: theme.colors.onSurfaceVariant }]}>
           Tu diario de viaje compartido
@@ -167,8 +166,8 @@ export default function LoginScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   content: { flexGrow: 1, justifyContent: 'center', padding: 24 },
-  logo: { width: 120, height: 120, alignSelf: 'center' },
-  title: { fontFamily: serif, fontSize: 36, textAlign: 'center', marginTop: 4 },
+  logo: { alignSelf: 'center', marginBottom: 8 },
+  title: { fontFamily: heading, fontSize: 36, textAlign: 'center', marginTop: 4 },
   subtitle: { textAlign: 'center', marginBottom: 24 },
   warning: { textAlign: 'center' },
   input: { marginBottom: 12 },

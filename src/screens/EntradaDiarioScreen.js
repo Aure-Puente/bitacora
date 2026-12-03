@@ -5,7 +5,7 @@ import { Button, HelperText, ProgressBar, Text, TextInput, useTheme } from 'reac
 import CollectionState from '../components/CollectionState';
 import EmptyState from '../components/EmptyState';
 import ScreenContainer from '../components/ScreenContainer';
-import SelectorChips from '../components/SelectorChips';
+import DayStrip from '../components/DayStrip';
 import SourceDialog from '../components/SourceDialog';
 import StorageImage from '../components/StorageImage';
 import { useAuth } from '../context/AuthContext';
@@ -24,9 +24,13 @@ export default function EntradaDiarioScreen({ navigation, route }) {
   const params = route.params || {};
   const existing = params.entryId ? entries.find((e) => e.id === params.entryId) : null;
 
+  if (!loading && !error && !(params.entryId && !existing)) {
+    return <EntryForm navigation={navigation} existing={existing} initialDay={params.day} />;
+  }
+
   return (
     <ScreenContainer>
-      <CollectionState loading={loading} error={error}>
+      <CollectionState loading={loading} error={error} skeleton="form">
         {params.entryId && !existing ? (
           <EmptyState icon="notebook-remove-outline" title="Esta entrada ya no existe" />
         ) : (
@@ -104,16 +108,19 @@ function EntryForm({ navigation, existing, initialDay }) {
   };
 
   return (
-    <View>
-      <Text variant="labelLarge" style={styles.label}>
+    <ScreenContainer
+      footer={
+        <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} contentStyle={{ height: 52 }}>
+          {existing ? 'Guardar cambios' : 'Guardar'}
+        </Button>
+      }
+    >
+      <Text variant="titleSmall" style={styles.label}>
         Día
       </Text>
-      <SelectorChips
-        items={days.map((d) => ({ value: d, label: formatDayShort(d) }))}
-        value={day}
-        onChange={setDay}
-        style={styles.days}
-      />
+      <View style={styles.days}>
+        <DayStrip days={days} value={day} onChange={setDay} />
+      </View>
       <TextInput
         label="¿Qué pasó hoy?"
         mode="outlined"
@@ -158,9 +165,6 @@ function EntryForm({ navigation, existing, initialDay }) {
       ) : null}
       {saving && picked ? <ProgressBar progress={progress} style={styles.progress} /> : null}
 
-      <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} style={{ marginTop: 8 }}>
-        {existing ? 'Guardar cambios' : 'Guardar'}
-      </Button>
       {existing ? (
         <Button
           mode="text"
@@ -175,7 +179,7 @@ function EntryForm({ navigation, existing, initialDay }) {
       ) : null}
 
       <SourceDialog visible={choosing} onPicked={([f]) => setPicked(f)} onDismiss={() => setChoosing(false)} />
-    </View>
+    </ScreenContainer>
   );
 }
 

@@ -1,23 +1,17 @@
 import React from 'react';
-import { View } from 'react-native';
-import { ActivityIndicator } from 'react-native-paper';
 
 import { friendlyError } from '../utils/firebaseErrors';
 import EmptyState from './EmptyState';
+import Skeleton from './Skeleton';
 
-// Muestra "cargando" o el error de una colección; si no hay ninguno, muestra el contenido.
-export default function CollectionState({ loading, error, children }) {
-  if (loading) {
-    return (
-      <View style={{ paddingVertical: 48 }}>
-        <ActivityIndicator />
-      </View>
-    );
-  }
+// Muestra un skeleton mientras carga o el error de una colección; si no hay ninguno, el contenido.
+// skeleton: 'list' | 'cards' | 'grid' | 'form' | 'detail'  (la forma de lo que va a aparecer)
+export default function CollectionState({ loading, error, children, skeleton = 'list', count }) {
+  if (loading) return <Skeleton variant={skeleton} count={count} padded={false} />;
   if (error) {
     return (
       <EmptyState
-        icon="alert-circle-outline"
+        icon="cloud-alert-outline"
         title="No pudimos cargar esta sección"
         subtitle={friendlyError(error)}
       />

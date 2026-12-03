@@ -34,8 +34,8 @@ export function reportHtml({ trip, members, expenses, balances, transfers, curre
 <html lang="es"><head><meta charset="utf-8"><title>${escapeHtml(trip.name)}</title>
 <style>
   body { font-family: -apple-system, Roboto, Helvetica, Arial, sans-serif; color: ${colors.ink}; margin: 32px; font-size: 12px; }
-  h1 { font-family: Georgia, serif; color: ${colors.primary}; font-size: 26px; margin: 0; }
-  h2 { font-family: Georgia, serif; font-size: 16px; margin: 28px 0 8px; }
+  h1 { font-family: -apple-system, Roboto, Helvetica, Arial, sans-serif; font-weight: 800; color: ${colors.primary}; font-size: 26px; margin: 0; }
+  h2 { font-family: -apple-system, Roboto, Helvetica, Arial, sans-serif; font-weight: 700; font-size: 16px; margin: 28px 0 8px; }
   .muted { color: ${colors.muted}; }
   .total { font-size: 22px; font-weight: bold; margin: 16px 0 0; }
   table { width: 100%; border-collapse: collapse; }
@@ -44,7 +44,7 @@ export function reportHtml({ trip, members, expenses, balances, transfers, curre
   td:last-child, th:last-child { text-align: right; white-space: nowrap; }
   tr { page-break-inside: avoid; }
 </style></head><body>
-<h1>${escapeHtml(`${trip.emoji || ''} ${trip.name}`.trim())}</h1>
+<h1>${escapeHtml(trip.name)}</h1>
 <div class="muted">${escapeHtml(formatDate(trip.departureAt))} al ${escapeHtml(formatDate(trip.returnAt))}${
     trip.destination ? ` · ${escapeHtml(trip.destination)}` : ''
   }</div>

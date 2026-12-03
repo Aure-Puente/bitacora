@@ -2,10 +2,11 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import useCountdown from '../hooks/useCountdown';
-import { serif } from '../theme/fonts';
+import { fonts } from '../theme/fonts';
+import { radius } from '../theme/tokens';
 
 // Cuenta regresiva: días · horas · min · seg.
-export default function Countdown({ target, color = '#FFFFFF' }) {
+export default function Countdown({ target, color }) {
   const { days, hours, minutes, seconds } = useCountdown(target);
   const items = [
     ['días', days],
@@ -15,7 +16,7 @@ export default function Countdown({ target, color = '#FFFFFF' }) {
   ];
 
   return (
-    <View style={styles.row}>
+    <View style={styles.row} accessible accessibilityLabel={`Faltan ${days} días, ${hours} horas y ${minutes} minutos`}>
       {items.map(([label, value]) => (
         <View key={label} style={styles.box}>
           <Text style={[styles.number, { color }]}>{String(value).padStart(2, '0')}</Text>
@@ -27,8 +28,8 @@ export default function Countdown({ target, color = '#FFFFFF' }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
-  box: { flex: 1, alignItems: 'center' },
-  number: { fontFamily: serif, fontSize: 44, lineHeight: 52 },
-  label: { fontSize: 12, letterSpacing: 1, textTransform: 'uppercase', opacity: 0.85 },
+  row: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  box: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.1)' },
+  number: { fontFamily: fonts.extrabold, fontSize: 34, lineHeight: 40, fontVariant: ['tabular-nums'] },
+  label: { fontFamily: fonts.medium, fontSize: 12, opacity: 0.75 },
 });

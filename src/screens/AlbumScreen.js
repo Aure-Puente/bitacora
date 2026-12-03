@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, FlatList, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { Button, Card, Dialog, FAB, HelperText, Portal, ProgressBar, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Dialog, FAB, HelperText, Portal, ProgressBar, Text, TextInput, useTheme } from 'react-native-paper';
 
 import CollectionState from '../components/CollectionState';
 import EmptyState from '../components/EmptyState';
@@ -17,6 +17,7 @@ import { setAlbumUrl } from '../services/fileService';
 import { albumOf, chunk } from '../utils/files';
 import { friendlyError } from '../utils/firebaseErrors';
 import { normalizeUrl } from '../utils/itinerary';
+import Panel from '../components/Panel';
 
 const COLUMNS = 3;
 
@@ -110,8 +111,8 @@ export default function AlbumScreen({ navigation }) {
       </View>
 
       {showUploads ? (
-        <Card style={styles.status} onPress={uploads.active ? undefined : uploads.dismiss}>
-          <Card.Content style={{ gap: 6 }}>
+        <Panel style={styles.status} onPress={uploads.active ? undefined : uploads.dismiss}>
+          <Panel.Content style={{ gap: 6 }}>
             <Text variant="titleSmall">
               {uploads.active
                 ? `Subiendo ${uploads.done + 1} de ${uploads.total}…`
@@ -125,26 +126,26 @@ export default function AlbumScreen({ navigation }) {
                 ? 'Podés seguir usando la app, pero no la cierres.'
                 : `${uploads.lastError ? `${uploads.lastError} ` : ''}Tocá para cerrar este aviso.`}
             </Text>
-          </Card.Content>
-        </Card>
+          </Panel.Content>
+        </Panel>
       ) : null}
 
       {exporting ? (
-        <Card style={styles.status}>
-          <Card.Content style={{ gap: 6 }}>
+        <Panel style={styles.status}>
+          <Panel.Content style={{ gap: 6 }}>
             <Text variant="titleSmall">
               Guardando {exporting.done} de {exporting.total}…
             </Text>
             <ProgressBar progress={exporting.done / exporting.total} style={styles.bar} />
-          </Card.Content>
-        </Card>
+          </Panel.Content>
+        </Panel>
       ) : null}
     </View>
   );
 
   return (
     <View style={{ flex: 1 }}>
-      <CollectionState loading={loading} error={error}>
+      <CollectionState loading={loading} error={error} skeleton="grid" count={3}>
         <FlatList
           data={rows}
           keyExtractor={(row) => row[0].id}

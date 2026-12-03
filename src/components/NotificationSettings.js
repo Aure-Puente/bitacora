@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, AppState, View } from 'react-native';
-import { Button, Card, List } from 'react-native-paper';
+import { Button, List } from 'react-native-paper';
 
 import { useAuth } from '../context/AuthContext';
 import { useConnection } from '../context/ConnectionContext';
 import { notificationsAllowed, registerDevice, sendTestPush } from '../services/notificationService';
 import { friendlyError } from '../utils/firebaseErrors';
+import Panel from './Panel';
 
 // Avisos en Ajustes: activarlos en este celular y probar que lleguen.
 export default function NotificationSettings() {
@@ -54,7 +55,7 @@ export default function NotificationSettings() {
     });
 
   return (
-    <Card>
+    <Panel>
       <List.Item
         title={allowed ? 'Avisos activados en este celular' : 'Avisos desactivados'}
         description="Gastos nuevos, cuotas avisadas y confirmadas, y el recordatorio mensual de cuotas."
@@ -72,6 +73,6 @@ export default function NotificationSettings() {
           </Button>
         )}
       </View>
-    </Card>
+    </Panel>
   );
 }

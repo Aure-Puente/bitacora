@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Card, Divider, FAB, Text, useTheme } from 'react-native-paper';
+import { Divider, FAB, Text, useTheme } from 'react-native-paper';
 
 import CollectionState from '../components/CollectionState';
 import EmptyState from '../components/EmptyState';
@@ -8,8 +8,8 @@ import FileRow from '../components/FileRow';
 import { useAuth } from '../context/AuthContext';
 import { useTrip } from '../context/TripContext';
 import useFiles from '../hooks/useFiles';
-import { serif } from '../theme/fonts';
 import { documentsOf } from '../utils/files';
+import Panel from '../components/Panel';
 
 export default function DocumentosScreen({ navigation }) {
   const theme = useTheme();
@@ -46,14 +46,14 @@ export default function DocumentosScreen({ navigation }) {
                 <Text variant="titleMedium" style={styles.title}>
                   {s.title}
                 </Text>
-                <Card>
+                <Panel>
                   {s.items.map((f, i) => (
                     <View key={f.id}>
                       {i > 0 ? <Divider /> : null}
                       <FileRow file={f} navigation={navigation} />
                     </View>
                   ))}
-                </Card>
+                </Panel>
               </View>
             ))
           )}
@@ -74,6 +74,6 @@ export default function DocumentosScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingBottom: 100 },
-  title: { marginTop: 8, marginBottom: 8, fontFamily: serif },
+  title: { marginTop: 8, marginBottom: 8 },
   fab: { position: 'absolute', right: 16, bottom: 16 },
 });

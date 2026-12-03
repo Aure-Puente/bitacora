@@ -1,7 +1,8 @@
 import React, { useContext } from 'react';
-import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { HeaderHeightContext } from '@react-navigation/elements';
 import { useTheme } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Contenedor base: fondo del tema + padding. scroll=false para pantallas con FlatList propio.
 export default function ScreenContainer({
@@ -10,9 +11,12 @@ export default function ScreenContainer({
   style,
   contentContainerStyle,
   refreshControl,
+  header,
+  footer,
 }) {
   const theme = useTheme();
   const headerHeight = useContext(HeaderHeightContext) || 0;
+  const insets = useSafeAreaInsets();
   const background = { flex: 1, backgroundColor: theme.colors.background };
 
   if (!scroll) {
@@ -22,12 +26,32 @@ export default function ScreenContainer({
   return (
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={headerHeight} style={[background, style]}>
       <ScrollView
-        contentContainerStyle={[{ padding: 16, paddingBottom: 96 }, contentContainerStyle]}
+        contentContainerStyle={[
+          { padding: 16, paddingBottom: footer ? 32 : 96 },
+          header ? { paddingTop: 0 } : null,
+          contentContainerStyle,
+        ]}
         keyboardShouldPersistTaps="handled"
         refreshControl={refreshControl}
       >
+        {header ? <View style={{ marginHorizontal: -16 }}>{header}</View> : null}
         {children}
       </ScrollView>
+      {/* Acción principal fija abajo (por ejemplo, Guardar): siempre a mano, aunque el formulario sea largo. */}
+      {footer ? (
+        <View
+          style={{
+            paddingHorizontal: 16,
+            paddingTop: 12,
+            paddingBottom: Math.max(insets.bottom, 12),
+            backgroundColor: theme.colors.background,
+            borderTopWidth: StyleSheet.hairlineWidth,
+            borderTopColor: theme.colors.outlineVariant,
+          }}
+        >
+          {footer}
+        </View>
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
