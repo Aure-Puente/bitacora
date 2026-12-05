@@ -295,23 +295,60 @@ service cloud.firestore {
         allow delete: if isMember(tripId) && resource.data.ownerId == request.auth.uid;
       }
 
-      // ----- Diario (Etapa 4c): cada uno edita lo suyo -----
+      // ----- Diario de viaje: cada uno edita lo suyo; todos reaccionan y comentan -----
       match /journal/{entryId} {
         function validEntry(d) {
           return d.day is string && d.day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+            && (d.get('time', null) == null
+                || (d.time is string && d.time.matches('([01][0-9]|2[0-3]):[0-5][0-9]')))
+            && d.get('place', '') is string && d.get('place', '').size() <= 120
             && d.text is string && d.text.size() <= 2000
             && (d.photoFileId == null || d.photoFileId is string)
             && (d.text.size() > 0 || d.photoFileId != null);
         }
+        // Me gusta / no me gusta: solo se toca la propia reacción, y vale 'like' o 'dislike' (o se saca).
+        function validReaction() {
+          let after = request.resource.data.reactions;
+          let me = request.auth.uid;
+          return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+            && after is map
+            && after.diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([me])
+            && (!(me in after) || after[me] in ['like', 'dislike']);
+        }
         allow read: if isMember(tripId);
         allow create: if isMember(tripId)
           && request.resource.data.authorId == request.auth.uid
+          && request.resource.data.get('reactions', {}) == {}
           && validEntry(request.resource.data);
-        allow update: if isMember(tripId)
-          && resource.data.authorId == request.auth.uid
-          && request.resource.data.authorId == resource.data.authorId
-          && validEntry(request.resource.data);
+        allow update: if isMember(tripId) && (
+          validReaction()
+          || (resource.data.authorId == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys()
+                   .hasOnly(['day', 'time', 'place', 'text', 'photoFileId', 'updatedAt'])
+              && validEntry(request.resource.data))
+        );
         allow delete: if isMember(tripId) && resource.data.authorId == request.auth.uid;
+      }
+
+      // Comentarios del diario (una colección por viaje; cada uno apunta a su entrada).
+      match /journalComments/{commentId} {
+        function entryPath(id) {
+          return /databases/$(database)/documents/trips/$(tripId)/journal/$(id);
+        }
+        allow read: if isMember(tripId);
+        allow create: if isMember(tripId)
+          && request.resource.data.keys().hasOnly(['entryId', 'text', 'authorId', 'createdAt'])
+          && request.resource.data.authorId == request.auth.uid
+          && request.resource.data.entryId is string
+          && exists(entryPath(request.resource.data.entryId))
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000;
+        // Lo borra quien lo escribió o quien escribió la entrada (o cualquiera si la entrada ya no existe).
+        allow delete: if isMember(tripId) && (
+          resource.data.authorId == request.auth.uid
+          || !exists(entryPath(resource.data.entryId))
+          || get(entryPath(resource.data.entryId)).data.authorId == request.auth.uid
+        );
       }
 
       match /contacts/{contactId} {

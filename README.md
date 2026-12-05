@@ -56,7 +56,7 @@ Conviene hacerlo antes del primer build, así alcanza con uno solo.
 
 1. En Firebase → **Configuración del proyecto → Cuentas de servicio → Generar nueva clave privada**. Se descarga un `.json`: **es secreto**, no lo subas al repositorio (ya está en `.gitignore`).
 2. En [expo.dev](https://expo.dev) → tu proyecto → **Credentials → Android → com.bitacora.app → FCM V1 service account key → Add a service account key** y subí ese archivo. Después podés borrarlo de la PC.
-3. En la app: **Ajustes → Avisos → Activar avisos** y **Probar un aviso**.
+3. En la app: **Más → Ajustes → Avisos → Activar avisos** y **Probar un aviso**.
 
 Los avisos los envía la app de quien hace el cambio, con el servicio de Expo. Si se carga un gasto sin señal y se cierra la app antes de recuperarla, el gasto se sincroniza igual, pero ese aviso puede no salir.
 
@@ -99,11 +99,12 @@ src/
   screens/                  SplashScreen, LoginScreen, RegistroScreen, ViajesScreen,
                             CrearViajeScreen, UnirseViajeScreen, InicioScreen, GastosScreen,
                             AgregarGastoScreen, SaldosScreen, CuotasScreen, CrearCuotasScreen,
-                            AjustesScreen, DineroScreen (Gastos, Saldos, Cuotas y Gráficos),
-                            PlanScreen (ItinerarioScreen, VotacionesScreen, EquipajeScreen,
-                            TareasScreen, DiarioScreen), EntradaDiarioScreen, ResumenViajeScreen, AgregarActividadScreen, CrearVotacionScreen,
-                            AgregarTareaScreen, ReservasScreen (ListaReservasScreen,
-                            DocumentosScreen, ContactosScreen, AlbumScreen), AgregarReservaScreen,
+                            DineroScreen (Gastos, Saldos, Cuotas y Gráficos),
+                            PlanScreen (ItinerarioScreen, VotacionesScreen, EquipajeScreen, TareasScreen),
+                            BitacoraScreen (DiarioScreen → DiarioEntradaScreen, AlbumScreen), EntradaDiarioScreen,
+                            MasScreen (PerfilScreen, ListaReservasScreen, DocumentosScreen, ContactosScreen, AjustesScreen),
+                            ResumenViajeScreen, AgregarActividadScreen, CrearVotacionScreen,
+                            AgregarTareaScreen, AgregarReservaScreen,
                             AgregarContactoScreen, SubirArchivoScreen, VerArchivoScreen, PerfilScreen
   components/               Countdown, InstallmentBar, PlanCard (cuotas), ExpenseRow, DateTimeField,
                             TimeField, SelectorChips, DraggableList, ActivityCard, PollCard, BookingCard,
@@ -128,7 +129,7 @@ tests/                      pruebas de src/utils con node
 - **Íconos de viaje:** de línea (Material Community Icons, `TRIP_ICONS` en `src/theme/tripThemes.js`). Los viajes creados con emoji muestran el ícono más parecido.
 - **Tipografía:** Manrope en toda la app (`src/theme/fonts.js`); cada peso es una familia, así que no se usa `fontWeight`.
 - **Medidas:** espacios y bordes comunes en `src/theme/tokens.js`.
-- **Orden:** Plan, Dinero y Reservas son tableros con una tarjeta por sección (con su estado: próxima actividad, equipaje 12/30, etc.); cada sección se abre como pantalla.
+- **Orden:** Plan, Bitácora, Dinero y Más son tableros con una tarjeta por sección (con su estado: próxima actividad, equipaje 12/30, etc.); cada sección se abre como pantalla.
 - **Cargas:** skeletons con la forma de cada pantalla (`Skeleton`, `CollectionState`), también en Inicio y en el clima.
 - **Splash:** el nativo muestra la brújula y el animado (`SplashScreen`, con `react-native-svg` y Reanimated) dibuja el aro, gira la aguja al norte y muestra el nombre.
 - **Barra inferior:** propia (`TabBar`), flotante, con una píldora animada en la pestaña elegida.
@@ -138,21 +139,21 @@ tests/                      pruebas de src/utils con node
 ## Cómo funciona
 
 - **Splash:** splash nativo (ícono sobre fondo crema/azul noche) + `SplashScreen` en JS. Dura **2 segundos** como mínimo (`SPLASH_MS` en `App.js`) y espera a que Firebase restaure la sesión.
-- **Viajes:** cada viaje tiene nombre, ícono, color, moneda, salida y regreso. Se invita con un **código de 6 caracteres** (Ajustes → Código de invitación).
-- **Pestañas:** Inicio · Plan · Dinero · Reservas · Ajustes. Plan abre Itinerario, Votaciones, Equipaje, Tareas y Diario; Dinero abre Gastos, Saldos, Cuotas y Gráficos; Reservas abre Reservas, Documentos, Contactos y Álbum. En el código, `plans` y `planService` son los planes de **cuotas**; la pestaña Plan usa `activities`, `polls`, `checklistItems` y `tasks`.
+- **Viajes:** cada viaje tiene nombre, ícono, color, moneda, salida y regreso. Se invita con un **código de 6 caracteres** (Más → Ajustes → Código de invitación).
+- **Pestañas:** Inicio · Plan · Bitácora · Dinero · Más. Plan abre Itinerario, Votaciones, Equipaje y Tareas; Bitácora abre el Diario de viaje y el Álbum; Dinero abre Gastos, Saldos, Cuotas y Gráficos; Más tiene tu perfil, Reservas, Documentos, Contactos, Ajustes, Cambiar de viaje y Cerrar sesión. En el código, `plans` y `planService` son los planes de **cuotas**; la pestaña Plan usa `activities`, `polls`, `checklistItems` y `tasks`.
 - **Inicio:** cuenta regresiva hasta el vuelo; durante el viaje muestra "Día X de Y"; después, un aviso para saldar cuentas. También la próxima actividad y el resumen de tareas.
 - **Itinerario:** un día por chip, de la salida al regreso. Las actividades se reordenan arrastrando la manija; las nuevas con hora se ubican solas. **Ideas** es la lista de deseos (actividades sin día) y "Asignar día" las pasa al itinerario. Si cambian las fechas del viaje, lo que quede afuera aparece en "Fuera de las fechas".
 - **Votaciones:** un voto por persona, que se puede cambiar hasta que quien la creó la cierra. Los votos se ven con nombre. La opción ganadora se puede llevar al itinerario (si hay empate, se elige).
 - **Equipaje:** lista compartida (la editan todos) y una personal por integrante: el grupo la ve, pero solo la cambia su dueño. Las plantillas están en `src/constants/packingTemplates.js` y no repiten lo que ya está.
 - **Tareas:** con responsable opcional; cualquiera puede tildarlas.
 - **Reservas:** vuelos, alojamiento, excursiones, autos y otros, en orden cronológico; lo anterior a hoy va a "Ya pasaron". La hora es la local del lugar. Los vuelos suman aerolínea, número, terminal y puerta. El código se copia con un toque. La dirección se busca en Maps tal cual está escrita, sin agregarle el destino.
-- **Cuenta regresiva:** hay una sola. Al cargar un vuelo se puede marcar "Es el vuelo de salida": la cuenta usa su fecha y hora, y las sigue si el vuelo cambia. Lo puede marcar cualquier integrante. Editar la salida a mano en Ajustes deja de seguirlo.
+- **Cuenta regresiva:** hay una sola. Al cargar un vuelo se puede marcar "Es el vuelo de salida": la cuenta usa su fecha y hora, y las sigue si el vuelo cambia. Lo puede marcar cualquier integrante. Editar la salida a mano (Más → Ajustes → Editar viaje) deja de seguirlo.
 - **Contactos:** tocar uno llama.
 - **Documentos:** fotos y PDF de hasta 10 MB. "Solo yo" los guarda en una carpeta que los demás no pueden leer; "El grupo" los comparte. No se cambia después de subir. No están cifrados de punta a punta: quien administra el proyecto de Firebase puede acceder. Solo quien subió un archivo puede borrarlo.
 - **Adjuntos:** las reservas aceptan fotos y PDF (editando la reserva) y los gastos, una foto del ticket. Al borrar una reserva o un gasto, sus archivos quedan en Documentos.
 - **Álbum:** fotos de hasta 4096 px más una miniatura, con link opcional a Drive o Google Photos. "Guardar todas" las copia a una carpeta del celular. Al convertirlas a JPEG se descartan datos ocultos, como la ubicación.
 - **Archivos en el celular:** se bajan a la caché de la app y se borran al cerrar sesión. Los links de descarga no se guardan, salvo el de la foto de perfil.
-- **Perfil:** foto y nombre, editables en Ajustes → tu tarjeta. Se copian a tu ficha de cada viaje.
+- **Perfil:** foto y nombre, editables en Más → tu tarjeta. Se copian a tu ficha de cada viaje.
 - **Gastos:** descripción, monto, quién pagó, entre quiénes se divide, categoría y fecha.
 - **División:** en partes iguales, por porcentaje o por montos. Lo que le toca a cada uno se guarda en centavos (`shares`) y siempre suma el total; si no sumara, se usan partes iguales. "Todos" son los integrantes de ese momento: quien se suma después no paga gastos anteriores.
 - **Otra moneda:** el gasto se convierte con una cotización manual (queda propuesta la última) y se guarda en la moneda del viaje, junto con el monto original.
@@ -162,7 +163,7 @@ tests/                      pruebas de src/utils con node
 - **Recordatorio de cuotas:** el mismo día del mes para todos los que deben (lo elige quien cobra, 10 por defecto), a las 10. Lo programa cada celular, funciona sin señal y Android puede atrasarlo un poco.
 - **Resumen en PDF:** en Dinero → Gráficos. Totales, por persona, transferencias pendientes, por categoría y todos los gastos.
 - **Clima:** en Inicio, el del destino con [Open-Meteo](https://open-meteo.com/) (gratis para uso no comercial, hay que citarlo). Busca el lugar por "Ciudad, País"; muestra los días del viaje cuando ya hay pronóstico (hasta 16 días antes). Guarda la última respuesta para verla sin señal.
-- **Diario:** en Plan, notas y fotos de cada día. Lo ve todo el grupo y cada uno edita lo suyo. Las fotos quedan también en el álbum.
+- **Diario de viaje:** en Bitácora. Es un camino: cada día del viaje es una parada y cada entrada un momento (hora, lugar, foto y texto), en orden. Cualquiera escribe; cada uno edita y borra lo suyo. Todos pueden poner me gusta / no me gusta (uno por persona; tocar de nuevo lo saca) y comentar. Avisos: una entrada nueva le llega a todo el grupo; un comentario, al autor de la entrada y a quienes ya comentaron. Las reacciones no avisan. Un comentario lo borra quien lo escribió o el autor de la entrada (mantener apretado). Las fotos quedan también en el álbum.
 - **El viaje en números:** datos curiosos (quién pagó más, el día más caro, comidas pagadas, fotos…). Aparece en Inicio al terminar el viaje y en Dinero → Gráficos.
 - **Tipografía:** Manrope (ver Diseño).
 - **Saldos:** saldo neto por persona y la lista **mínima de transferencias** para dejar todo en cero. "Marcar como pagado" registra el pago y recalcula. Todo se calcula en centavos para evitar errores de redondeo.
@@ -174,7 +175,7 @@ tests/                      pruebas de src/utils con node
 - **Escribir:** los cambios quedan en una cola que sobrevive a cerrar la app y se envían al volver la señal. Los formularios no esperan al servidor (`src/utils/writeTracker.js`). Un aviso al pie muestra "Sin conexión" y los cambios pendientes; los gastos pendientes llevan el ícono de una nube.
 - **Conflictos:** gana la última escritura que llega al servidor.
 - **Gastos:** además de la cola, cada gasto se copia en el celular hasta que el servidor lo confirma (`expenseBackupService`). Al volver la señal se revisa y, si falta, se vuelve a guardar con el mismo id, así que no se duplica. Si el servidor lo rechaza, aparece en Gastos para reintentar o descartar. No protege si se desinstala la app o se borran sus datos antes de sincronizar.
-- **Archivos:** los documentos y adjuntos de reservas se descargan solos (se apaga en Ajustes); las fotos del álbum y los tickets, a mano. Se borran al cerrar sesión.
+- **Archivos:** los documentos y adjuntos de reservas se descargan solos (se apaga en Más → Ajustes); las fotos del álbum y los tickets, a mano. Se borran al cerrar sesión.
 - **Necesitan conexión:** subir o borrar archivos, cambiar el perfil, crear un viaje y unirse a uno.
 
 ## Modelo de datos (Firestore)
@@ -204,7 +205,9 @@ trips/{tripId}                     { name, destination, icon, theme{primary,acce
                                      day: 'AAAA-MM-DD', time: 'HH:MM' | null, address, mapsUrl, notes,
                                      flight{airline, number, terminal, gate} | null }
   contacts/{id}                    { name, phone, note }
-  journal/{id}                     { day, text, photoFileId, authorId }
+  journal/{id}                     { day, time: 'HH:MM' | null, place, text, photoFileId, authorId,
+                                     reactions: { uid: 'like' | 'dislike' } }
+  journalComments/{id}             { entryId, text, authorId, createdAt }
   files/{id}                       { name, contentType, size, width, height, path, thumbPath, ownerId, bookingId,
                                      kind: 'documento' | 'ticket' | 'album', visibility: 'group' | 'private' }
 ```

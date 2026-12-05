@@ -58,7 +58,7 @@ export default function NotificationSettings() {
     <Panel>
       <List.Item
         title={allowed ? 'Avisos activados en este celular' : 'Avisos desactivados'}
-        description="Gastos nuevos, cuotas avisadas y confirmadas, y el recordatorio mensual de cuotas."
+        description="Gastos nuevos, cuotas avisadas y confirmadas, el recordatorio mensual de cuotas, y entradas y comentarios del diario."
         descriptionNumberOfLines={3}
         left={(props) => <List.Icon {...props} icon={allowed ? 'bell-ring-outline' : 'bell-off-outline'} />}
       />

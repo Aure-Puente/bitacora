@@ -9,6 +9,7 @@ import AgregarContactoScreen from '../screens/AgregarContactoScreen';
 import AgregarGastoScreen from '../screens/AgregarGastoScreen';
 import AgregarReservaScreen from '../screens/AgregarReservaScreen';
 import AgregarTareaScreen from '../screens/AgregarTareaScreen';
+import AjustesScreen from '../screens/AjustesScreen';
 import CrearCuotasScreen from '../screens/CrearCuotasScreen';
 import CrearViajeScreen from '../screens/CrearViajeScreen';
 import CrearVotacionScreen from '../screens/CrearVotacionScreen';
@@ -24,6 +25,7 @@ import ViajesScreen from '../screens/ViajesScreen';
 import AlbumScreen from '../screens/AlbumScreen';
 import ContactosScreen from '../screens/ContactosScreen';
 import CuotasScreen from '../screens/CuotasScreen';
+import DiarioEntradaScreen from '../screens/DiarioEntradaScreen';
 import DiarioScreen from '../screens/DiarioScreen';
 import DocumentosScreen from '../screens/DocumentosScreen';
 import EquipajeScreen from '../screens/EquipajeScreen';
@@ -73,7 +75,8 @@ export default function RootNavigator() {
       <Stack.Screen name="Votaciones" component={VotacionesScreen} />
       <Stack.Screen name="Equipaje" component={EquipajeScreen} />
       <Stack.Screen name="Tareas" component={TareasScreen} />
-      <Stack.Screen name="Diario" component={DiarioScreen} />
+      <Stack.Screen name="Diario" component={DiarioScreen} options={{ title: 'Diario de viaje' }} />
+      <Stack.Screen name="DiarioEntrada" component={DiarioEntradaScreen} options={{ title: '' }} />
       <Stack.Screen name="Gastos" component={GastosScreen} />
       <Stack.Screen name="Saldos" component={SaldosScreen} />
       <Stack.Screen name="Cuotas" component={CuotasScreen} />
@@ -134,10 +137,11 @@ export default function RootNavigator() {
       />
       <Stack.Screen name="VerArchivo" component={VerArchivoScreen} options={{ title: '' }} />
       <Stack.Screen name="Perfil" component={PerfilScreen} options={{ title: 'Mi perfil' }} />
+      <Stack.Screen name="Ajustes" component={AjustesScreen} />
       <Stack.Screen
         name="EntradaDiario"
         component={EntradaDiarioScreen}
-        options={({ route }) => ({ title: route.params && route.params.entryId ? 'Editar entrada' : 'Diario' })}
+        options={({ route }) => ({ title: route.params && route.params.entryId ? 'Editar entrada' : 'Nueva entrada' })}
       />
       <Stack.Screen name="ResumenViaje" component={ResumenViajeScreen} options={{ title: 'Resumen del viaje' }} />
     </Stack.Navigator>

@@ -5,6 +5,7 @@ export {
   arrayUnion,
   collection,
   deleteDoc,
+  deleteField,
   disableNetwork,
   doc,
   enableNetwork,

@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import {
+  commentsByEntry,
+  entryTime,
+  groupByDay,
+  nextReaction,
+  nowTime,
+  reactionSummary,
+  sortEntries,
+} from '../src/utils/journal.js';
+import { journalCommentMessages, journalEntryMessages } from '../src/utils/notifications.js';
+
+const at = (h, m) => new Date(2027, 1, 26, h, m);
+const days = ['2027-02-26', '2027-02-27', '2027-02-28'];
+
+test('el camino ordena por día y hora (la elegida o la de carga)', () => {
+  const entries = [
+    { id: 'c', day: '2027-02-27', time: '09:00' },
+    { id: 'b', day: '2027-02-26', time: null, createdAt: at(15, 30) },
+    { id: 'a', day: '2027-02-26', time: '08:15' },
+    { id: 'd', day: '2027-02-26', time: '20:00' },
+  ];
+  assert.deepEqual(sortEntries(entries).map((e) => e.id), ['a', 'b', 'd', 'c']);
+});
+
+test('una entrada recién enviada (sin fecha del servidor) va al final de su día', () => {
+  const entries = [
+    { id: 'nueva', day: '2027-02-26', time: null, createdAt: null },
+    { id: 'vieja', day: '2027-02-26', time: '23:00' },
+  ];
+  assert.deepEqual(sortEntries(entries).map((e) => e.id), ['vieja', 'nueva']);
+});
+
+test('agrupa por día con el número de día del viaje', () => {
+  const groups = groupByDay(
+    [
+      { id: 'a', day: '2027-02-27', time: '10:00' },
+      { id: 'b', day: '2027-02-26', time: '10:00' },
+      { id: 'c', day: '2027-02-27', time: '09:00' },
+      { id: 'x', day: '2027-03-10', time: '09:00' },
+    ],
+    days
+  );
+  assert.deepEqual(
+    groups.map((g) => [g.day, g.number, g.entries.map((e) => e.id)]),
+    [
+      ['2027-02-26', 1, ['b']],
+      ['2027-02-27', 2, ['c', 'a']],
+      ['2027-03-10', null, ['x']],
+    ]
+  );
+});
+
+test('reacciones: cuenta y marca la mía', () => {
+  const entry = { reactions: { ana: 'like', beto: 'like', caro: 'dislike' } };
+  assert.deepEqual(reactionSummary(entry, 'caro'), { likes: 2, dislikes: 1, mine: 'dislike' });
+  assert.deepEqual(reactionSummary({}, 'ana'), { likes: 0, dislikes: 0, mine: null });
+});
+
+test('tocar la misma reacción la saca; la otra la cambia', () => {
+  assert.equal(nextReaction(null, 'like'), 'like');
+  assert.equal(nextReaction('like', 'like'), null);
+  assert.equal(nextReaction('like', 'dislike'), 'dislike');
+});
+
+test('comentarios por entrada, en orden', () => {
+  const out = commentsByEntry([
+    { id: '2', entryId: 'a', createdAt: at(10, 5) },
+    { id: '1', entryId: 'a', createdAt: at(10, 0) },
+    { id: '3', entryId: 'b', createdAt: at(9, 0) },
+    { id: '4', entryId: 'a', createdAt: null }, // enviándose
+  ]);
+  assert.deepEqual(out.a.map((c) => c.id), ['1', '2', '4']);
+  assert.deepEqual(out.b.map((c) => c.id), ['3']);
+});
+
+test('hora de la entrada y hora actual', () => {
+  assert.equal(entryTime({ time: '08:05' }), '08:05 hs');
+  assert.equal(entryTime({ time: null, createdAt: at(7, 9) }), '07:09 hs');
+  assert.equal(entryTime({ time: null, createdAt: null }), 'Recién');
+  assert.equal(nowTime(at(9, 4)), '09:04');
+});
+
+const trip = { id: 't1', name: 'Mendoza' };
+const membersById = {
+  ana: { displayName: 'Ana', pushTokens: ['A1'] },
+  beto: { displayName: 'Beto', pushTokens: ['B1', 'B2'] },
+  caro: { displayName: 'Caro', pushTokens: ['C1'] },
+  dani: { displayName: 'Dani' }, // sin avisos
+};
+
+test('entrada nueva: avisa a todo el grupo menos a quien la escribió', () => {
+  const msgs = journalEntryMessages({
+    trip,
+    entry: { place: 'Playa Brava', text: 'Ahora en la playa', photoFileId: null },
+    entryId: 'e1',
+    authorId: 'ana',
+    membersById,
+  });
+  assert.deepEqual(msgs.map((m) => m.to).sort(), ['B1', 'B2', 'C1']);
+  assert.equal(msgs[0].title, 'Mendoza · Diario');
+  assert.equal(msgs[0].body, 'Ana escribió desde Playa Brava: Ahora en la playa');
+  assert.deepEqual(msgs[0].data, { tripId: 't1', seccion: 'diario', entryId: 'e1' });
+});
+
+test('entrada solo con foto', () => {
+  const [m] = journalEntryMessages({ trip, entry: { text: '', photoFileId: 'f' }, entryId: 'e', authorId: 'beto', membersById });
+  assert.equal(m.body, 'Beto escribió: Subió una foto.');
+});
+
+test('comentario: al autor de la entrada y a quienes ya comentaron, menos quien comenta', () => {
+  const entry = { id: 'e1', authorId: 'ana' };
+  const comments = [{ authorId: 'beto' }, { authorId: 'caro' }, { authorId: 'beto' }];
+  const msgs = journalCommentMessages({ trip, entry, comments, commenterId: 'caro', text: '¡Qué lindo!', membersById });
+  assert.deepEqual(msgs.map((m) => m.to).sort(), ['A1', 'B1', 'B2']);
+  assert.equal(msgs.find((m) => m.to === 'A1').body, 'Caro comentó tu entrada: ¡Qué lindo!');
+  assert.equal(msgs.find((m) => m.to === 'B1').body, 'Caro comentó una entrada: ¡Qué lindo!');
+  // El autor comentando su propia entrada no se avisa a sí mismo.
+  const own = journalCommentMessages({ trip, entry, comments: [], commenterId: 'ana', text: 'Gracias', membersById });
+  assert.equal(own.length, 0);
+});
+
+test('comentarios largos se recortan en el aviso', () => {
+  const [m] = journalCommentMessages({
+    trip,
+    entry: { id: 'e', authorId: 'ana' },
+    comments: [],
+    commenterId: 'beto',
+    text: 'x'.repeat(200),
+    membersById,
+  });
+  assert.ok(m.body.endsWith('…'));
+  assert.ok(m.body.length < 130);
+});

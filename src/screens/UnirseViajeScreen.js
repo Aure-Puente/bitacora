@@ -36,7 +36,7 @@ export default function UnirseViajeScreen({ navigation }) {
     >
       <Text style={[styles.title, { color: theme.colors.primary }]}>Sumate a un viaje</Text>
       <Text variant="bodyMedium" style={[styles.subtitle, { color: theme.colors.onSurfaceVariant }]}>
-        Pedile el código de invitación a quien armó el viaje. Lo encuentra en Ajustes.
+        Pedile el código de invitación a quien armó el viaje. Lo encuentra en Más → Ajustes.
       </Text>
 
       <TextInput

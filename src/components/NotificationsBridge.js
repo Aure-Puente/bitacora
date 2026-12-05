@@ -9,7 +9,7 @@ import { navigationRef } from '../navigation/navigationRef';
 import { registerDevice, setupNotifications } from '../services/notificationService';
 
 // Sección del aviso -> pantalla que se abre.
-const SCREENS = { gastos: 'Gastos', cuotas: 'Cuotas', saldos: 'Saldos' };
+const SCREENS = { gastos: 'Gastos', cuotas: 'Cuotas', saldos: 'Saldos', diario: 'Diario' };
 
 // Registra este celular para recibir avisos y, al tocar uno, abre el viaje y la sección.
 export default function NotificationsBridge({ navReady }) {
@@ -37,12 +37,11 @@ export default function NotificationsBridge({ navReady }) {
     if (!trips.some((t) => t.id === data.tripId)) return; // todavía no llegó la lista de viajes
     handled.current = id;
     if (currentTripId !== data.tripId) selectTrip(data.tripId);
-    navigationRef.dispatch(
-      CommonActions.reset({
-        index: SCREENS[data.seccion] ? 1 : 0,
-        routes: [{ name: 'Main' }, ...(SCREENS[data.seccion] ? [{ name: SCREENS[data.seccion] }] : [])],
-      })
-    );
+    const routes = [{ name: 'Main' }];
+    if (SCREENS[data.seccion]) routes.push({ name: SCREENS[data.seccion] });
+    // Avisos del diario: abre el camino y, encima, la entrada con sus comentarios.
+    if (data.seccion === 'diario' && data.entryId) routes.push({ name: 'DiarioEntrada', params: { entryId: data.entryId } });
+    navigationRef.dispatch(CommonActions.reset({ index: routes.length - 1, routes }));
   }, [response, uid, navReady, trips, currentTripId, selectTrip]);
 
   return null;

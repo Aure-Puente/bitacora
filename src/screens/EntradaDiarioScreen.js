@@ -8,16 +8,20 @@ import ScreenContainer from '../components/ScreenContainer';
 import DayStrip from '../components/DayStrip';
 import SourceDialog from '../components/SourceDialog';
 import StorageImage from '../components/StorageImage';
+import TimeField from '../components/TimeField';
 import { useAuth } from '../context/AuthContext';
 import { useTrip } from '../context/TripContext';
 import useFiles from '../hooks/useFiles';
 import useJournal from '../hooks/useJournal';
 import { uploadFile } from '../services/fileService';
 import { deleteJournalEntry, saveJournalEntry } from '../services/journalService';
+import { sendPush } from '../services/notificationService';
 import { friendlyError } from '../utils/firebaseErrors';
-import { formatDayShort, tripDays } from '../utils/itinerary';
+import { dayKey, formatDayShort, tripDays } from '../utils/itinerary';
+import { nowTime } from '../utils/journal';
+import { journalEntryMessages } from '../utils/notifications';
 
-// Crea (params.day) o edita (params.entryId) una entrada del diario. La foto va al álbum del viaje.
+// Crea (params.day opcional) o edita (params.entryId) una entrada del diario. La foto va al álbum del viaje.
 export default function EntradaDiarioScreen({ navigation, route }) {
   const { currentTrip } = useTrip();
   const { entries, loading, error } = useJournal(currentTrip && currentTrip.id);
@@ -44,14 +48,18 @@ export default function EntradaDiarioScreen({ navigation, route }) {
 function EntryForm({ navigation, existing, initialDay }) {
   const theme = useTheme();
   const { user } = useAuth();
-  const { currentTrip } = useTrip();
+  const { currentTrip, membersById } = useTrip();
   const { files } = useFiles(currentTrip.id, user.uid);
 
   const days = useMemo(
     () => tripDays(currentTrip.departureAt, currentTrip.returnAt),
     [currentTrip.departureAt, currentTrip.returnAt]
   );
-  const [day, setDay] = useState((existing ? existing.day : initialDay) || days[0]);
+  // Entrada nueva: hoy si estamos de viaje, y la hora de este momento.
+  const today = dayKey(new Date());
+  const [day, setDay] = useState((existing ? existing.day : initialDay) || (days.includes(today) ? today : days[0]));
+  const [time, setTime] = useState(existing ? existing.time || null : nowTime());
+  const [place, setPlace] = useState(existing ? existing.place || '' : '');
   const [text, setText] = useState(existing ? existing.text : '');
   const [photoFileId, setPhotoFileId] = useState(existing ? existing.photoFileId : null);
   const [picked, setPicked] = useState(null);
@@ -80,7 +88,12 @@ function EntryForm({ navigation, existing, initialDay }) {
           setProgress
         );
       }
-      await saveJournalEntry(currentTrip.id, user, { day, text, photoFileId: fileId }, existing ? existing.id : undefined);
+      const entry = { day, time, place, text, photoFileId: fileId };
+      const id = await saveJournalEntry(currentTrip.id, user, entry, existing ? existing.id : undefined);
+      // Solo las entradas nuevas avisan al grupo (editar no molesta a nadie).
+      if (!existing) {
+        sendPush(journalEntryMessages({ trip: currentTrip, entry, entryId: id, authorId: user.uid, membersById }));
+      }
       navigation.goBack();
     } catch (e) {
       setError(friendlyError(e));
@@ -121,8 +134,19 @@ function EntryForm({ navigation, existing, initialDay }) {
       <View style={styles.days}>
         <DayStrip days={days} value={day} onChange={setDay} />
       </View>
+      <TimeField label="Hora" value={time} onChange={setTime} />
       <TextInput
-        label="¿Qué pasó hoy?"
+        label="¿Dónde están? (opcional)"
+        placeholder="Ej.: Café de la plaza, Playa Brava"
+        mode="outlined"
+        value={place}
+        onChangeText={setPlace}
+        maxLength={120}
+        left={<TextInput.Icon icon="map-marker-outline" />}
+        style={styles.input}
+      />
+      <TextInput
+        label="¿Qué están haciendo?"
         mode="outlined"
         value={text}
         onChangeText={setText}

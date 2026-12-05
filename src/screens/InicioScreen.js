@@ -90,7 +90,7 @@ export default function InicioScreen({ navigation }) {
     { icon: 'plus', label: 'Gasto', onPress: () => navigation.navigate('AgregarGasto') },
     { icon: 'scale-balance', label: 'Saldos', onPress: () => navigation.navigate('Saldos') },
     { icon: 'map-marker-path', label: 'Itinerario', onPress: () => navigation.navigate('Itinerario') },
-    { icon: 'image-multiple-outline', label: 'Álbum', onPress: () => navigation.navigate('Album') },
+    { icon: 'notebook-edit-outline', label: 'Diario', onPress: () => navigation.navigate('Diario') },
   ];
 
   return (

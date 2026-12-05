@@ -64,6 +64,36 @@ export function paymentConfirmedMessages({ trip, plan, debtorId, number, members
   }));
 }
 
+const preview = (text, max = 90) => {
+  const t = (text || '').trim().replace(/\s+/g, ' ');
+  return t.length > max ? `${t.slice(0, max - 1)}…` : t;
+};
+
+// Entrada nueva en el diario: a todo el grupo menos quien la escribió.
+export function journalEntryMessages({ trip, entry, entryId, authorId, membersById }) {
+  const uids = Object.keys(membersById).filter((uid) => uid !== authorId);
+  const author = nameOf(membersById, authorId);
+  const where = entry.place ? ` desde ${entry.place.trim()}` : '';
+  const what = preview(entry.text) || (entry.photoFileId ? 'Subió una foto.' : '');
+  return toMessages(uids, membersById, () => ({
+    title: `${tripTitle(trip)} · Diario`,
+    body: `${author} escribió${where}: ${what}`,
+    data: { tripId: trip.id, seccion: 'diario', entryId },
+  }));
+}
+
+// Comentario nuevo: al autor de la entrada y a quienes ya comentaron, menos quien comenta.
+export function journalCommentMessages({ trip, entry, comments, commenterId, text, membersById }) {
+  const uids = new Set([entry.authorId, ...(comments || []).map((c) => c.authorId)]);
+  uids.delete(commenterId);
+  const commenter = nameOf(membersById, commenterId);
+  return toMessages([...uids], membersById, (uid) => ({
+    title: `${tripTitle(trip)} · Diario`,
+    body: `${commenter} comentó ${uid === entry.authorId ? 'tu entrada' : 'una entrada'}: ${preview(text)}`,
+    data: { tripId: trip.id, seccion: 'diario', entryId: entry.id },
+  }));
+}
+
 export function chunkMessages(messages) {
   const out = [];
   for (let i = 0; i < messages.length; i += MAX_PER_REQUEST) out.push(messages.slice(i, i + MAX_PER_REQUEST));

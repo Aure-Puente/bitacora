@@ -1,112 +1,111 @@
-import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useMemo } from 'react';
+import { SectionList, StyleSheet, View } from 'react-native';
 import { FAB, Text, useTheme } from 'react-native-paper';
 
-import CollectionState from '../components/CollectionState';
 import EmptyState from '../components/EmptyState';
-import MemberAvatar from '../components/MemberAvatar';
-import DayStrip from '../components/DayStrip';
-import StorageImage from '../components/StorageImage';
+import JournalEntryCard from '../components/JournalEntryCard';
+import Skeleton from '../components/Skeleton';
 import { useAuth } from '../context/AuthContext';
 import { useTrip } from '../context/TripContext';
 import useFiles from '../hooks/useFiles';
 import useJournal from '../hooks/useJournal';
-import { formatTime } from '../utils/dates';
-import { dayKey, formatDayLong, tripDays } from '../utils/itinerary';
-import Panel from '../components/Panel';
+import useJournalComments from '../hooks/useJournalComments';
+import { fonts } from '../theme/fonts';
+import { gutter, radius, space } from '../theme/tokens';
+import { formatDayLong, tripDays } from '../utils/itinerary';
+import { entryTime, groupByDay } from '../utils/journal';
 
-// Diario del viaje: notas y fotos de cada día, de todo el grupo.
+const RAIL = 36; // ancho de la columna del camino
+
+// Diario de viaje: un camino que une cada momento del viaje, día por día.
 export default function DiarioScreen({ navigation }) {
   const theme = useTheme();
   const { user } = useAuth();
-  const { currentTrip, membersById } = useTrip();
-  const { entries, loading, error } = useJournal(currentTrip.id);
+  const { currentTrip } = useTrip();
+  const { entries, loading } = useJournal(currentTrip.id);
   const { files } = useFiles(currentTrip.id, user.uid);
+  const { byEntry } = useJournalComments(currentTrip.id);
 
-  const days = useMemo(
-    () => tripDays(currentTrip.departureAt, currentTrip.returnAt),
-    [currentTrip.departureAt, currentTrip.returnAt]
+  const days = useMemo(() => tripDays(currentTrip.departureAt, currentTrip.returnAt), [currentTrip.departureAt, currentTrip.returnAt]);
+  const sections = useMemo(
+    () => groupByDay(entries, days).map((g) => ({ ...g, data: g.entries })),
+    [entries, days]
   );
-  const [selected, setSelected] = useState(() => {
-    const today = dayKey(new Date());
-    return days.includes(today) ? today : days[0];
-  });
-  const day = days.includes(selected) ? selected : days[0];
-  const list = entries.filter((e) => e.day === day);
-  const counts = {};
-  entries.forEach((e) => {
-    counts[e.day] = (counts[e.day] || 0) + 1;
-  });
+  const lastDay = sections.length ? sections[sections.length - 1].day : null;
+  const line = theme.colors.outlineVariant;
 
-  const onAdd = () => navigation.navigate('EntradaDiario', { day });
-
-  if (!day) return <EmptyState icon="notebook-outline" title="El viaje no tiene fechas" />;
+  const open = (entry) => navigation.navigate('DiarioEntrada', { entryId: entry.id });
 
   return (
-    <View style={{ flex: 1 }}>
-      <DayStrip days={days} value={day} onChange={setSelected} counts={counts} />
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text variant="titleMedium" style={styles.title}>
-          {formatDayLong(day)}
-        </Text>
-        <CollectionState loading={loading} error={error} skeleton="cards" count={2}>
-          {list.length === 0 ? (
-            <EmptyState
-              icon="notebook-edit-outline"
-              title="Todavía nadie escribió sobre este día"
-              subtitle="Una nota, lo mejor del día o una foto para acordarse."
-              actionLabel="Escribir"
-              onAction={onAdd}
-            />
+    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <SectionList
+        sections={loading ? [] : sections}
+        keyExtractor={(e) => e.id}
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={{ paddingBottom: 110, paddingTop: space.sm }}
+        renderSectionHeader={({ section }) => (
+          <View style={styles.dayRow}>
+            <View style={styles.rail}>
+              <View style={[styles.line, { backgroundColor: section.day === sections[0].day ? 'transparent' : line, height: '50%', top: 0 }]} />
+              <View style={[styles.line, { backgroundColor: line, height: '50%', bottom: 0 }]} />
+              <View style={[styles.flag, { backgroundColor: theme.colors.primary }]}>
+                <Text style={[styles.flagText, { color: theme.colors.onPrimary }]}>{section.number || '·'}</Text>
+              </View>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text variant="titleMedium">{section.number ? `Día ${section.number}` : 'Fuera del viaje'}</Text>
+              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                {formatDayLong(section.day)}
+              </Text>
+            </View>
+          </View>
+        )}
+        renderItem={({ item, index, section }) => {
+          const photo = item.photoFileId && files.find((f) => f.id === item.photoFileId);
+          const isLast = section.day === lastDay && index === section.data.length - 1;
+          return (
+            <View style={styles.stop}>
+              <View style={styles.rail}>
+                <View style={[styles.line, { backgroundColor: line, top: 0, bottom: isLast ? undefined : 0, height: isLast ? 22 : undefined }]} />
+                <View style={[styles.dot, { borderColor: theme.colors.primary, backgroundColor: theme.colors.background }]} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text variant="labelLarge" style={[styles.time, { color: theme.colors.primary }]}>
+                  {entryTime(item)}
+                </Text>
+                <JournalEntryCard
+                  entry={item}
+                  photo={photo}
+                  commentCount={(byEntry[item.id] || []).length}
+                  onPress={() => open(item)}
+                  onComments={() => open(item)}
+                  onOpenPhoto={() => navigation.navigate('VerArchivo', { fileId: photo.id })}
+                />
+              </View>
+            </View>
+          );
+        }}
+        ListEmptyComponent={
+          loading ? (
+            <Skeleton variant="cards" count={2} />
           ) : (
-            list.map((entry) => {
-              const photo = entry.photoFileId && files.find((f) => f.id === entry.photoFileId);
-              const author = membersById[entry.authorId];
-              const mine = entry.authorId === user.uid;
-              return (
-                <Panel
-                  key={entry.id}
-                  style={styles.card}
-                  onPress={mine ? () => navigation.navigate('EntradaDiario', { entryId: entry.id }) : undefined}
-                >
-                  <Panel.Content>
-                    <View style={styles.author}>
-                      <MemberAvatar member={author} size={28} />
-                      <Text variant="labelLarge" style={{ flex: 1 }}>
-                        {mine ? 'Vos' : (author && author.displayName) || 'Alguien'}
-                      </Text>
-                      <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                        {entry.createdAt ? formatTime(entry.createdAt) : ''}
-                      </Text>
-                    </View>
-                    {entry.text ? (
-                      <Text variant="bodyLarge" style={styles.text}>
-                        {entry.text}
-                      </Text>
-                    ) : null}
-                    {photo ? (
-                      <Pressable
-                        onPress={() => navigation.navigate('VerArchivo', { fileId: photo.id })}
-                        accessibilityRole="imagebutton"
-                        accessibilityLabel="Ver foto"
-                      >
-                        <StorageImage path={photo.thumbPath} style={styles.photo} />
-                      </Pressable>
-                    ) : null}
-                  </Panel.Content>
-                </Panel>
-              );
-            })
-          )}
-        </CollectionState>
-      </ScrollView>
-      {list.length > 0 ? (
+            <EmptyState
+              icon="map-marker-path"
+              title="El diario está vacío"
+              subtitle="Contá el viaje a medida que pasa: una foto, dónde están y qué están haciendo. Todo el grupo lo ve y puede comentar."
+              actionLabel="Escribir la primera"
+              onAction={() => navigation.navigate('EntradaDiario')}
+            />
+          )
+        }
+      />
+      {sections.length ? (
         <FAB
           icon="pencil"
           label="Escribir"
           style={[styles.fab, { backgroundColor: theme.colors.primary }]}
           color={theme.colors.onPrimary}
-          onPress={onAdd}
+          onPress={() => navigation.navigate('EntradaDiario')}
         />
       ) : null}
     </View>
@@ -114,11 +113,13 @@ export default function DiarioScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingBottom: 100 },
-  title: { marginTop: 4, marginBottom: 10 },
-  card: { marginBottom: 12 },
-  author: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  text: { marginTop: 10 },
-  photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: 12, marginTop: 10 },
+  dayRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: gutter, gap: space.md, minHeight: 64 },
+  stop: { flexDirection: 'row', paddingHorizontal: gutter, gap: space.md, paddingBottom: space.lg },
+  rail: { width: RAIL, alignItems: 'center', alignSelf: 'stretch' },
+  line: { position: 'absolute', width: 2, left: RAIL / 2 - 1 },
+  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 3, marginTop: 4 },
+  flag: { width: RAIL, height: RAIL, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', marginVertical: 'auto', top: 14 },
+  flagText: { fontFamily: fonts.extrabold, fontSize: 15 },
+  time: { marginBottom: space.sm, marginTop: 1 },
   fab: { position: 'absolute', right: 16, bottom: 16 },
 });

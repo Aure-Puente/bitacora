@@ -16,9 +16,7 @@ import * as Clipboard from 'expo-clipboard';
 import MemberAvatar from '../components/MemberAvatar';
 import NotificationSettings from '../components/NotificationSettings';
 import ScreenContainer from '../components/ScreenContainer';
-import ScreenHeader from '../components/ScreenHeader';
 import { useAuth } from '../context/AuthContext';
-import { useConnection } from '../context/ConnectionContext';
 import { useDownloads } from '../context/DownloadContext';
 import { useThemeMode } from '../context/ThemeContext';
 import { useTrip } from '../context/TripContext';
@@ -26,17 +24,16 @@ import { heading } from '../theme/fonts';
 import { formatSize } from '../utils/files';
 import Panel from '../components/Panel';
 
+// Ajustes (se abre desde Más): apariencia, avisos, sin conexión y el viaje actual.
 export default function AjustesScreen({ navigation }) {
   const theme = useTheme();
-  const { user, displayName, logout } = useAuth();
+  const { user } = useAuth();
   const { mode, setMode } = useThemeMode();
   const { currentTrip, members } = useTrip();
-  const { hasPending, backups } = useConnection();
   const downloads = useDownloads();
   const [snack, setSnack] = useState('');
 
   const isOwner = currentTrip.ownerId === user.uid;
-  const me = members.find((m) => (m.uid || m.id) === user.uid);
 
   const copyCode = async () => {
     await Clipboard.setStringAsync(currentTrip.code);
@@ -47,20 +44,6 @@ export default function AjustesScreen({ navigation }) {
     Share.share({
       message: `Sumate a nuestro viaje "${currentTrip.name}" en Bitácora con el código: ${currentTrip.code}`,
     }).catch(() => {});
-  };
-
-  const onLogout = () => {
-    const unsynced = hasPending || backups.length > 0;
-    Alert.alert(
-      'Cerrar sesión',
-      unsynced
-        ? 'Tenés cambios sin sincronizar. Quedan en este celular y se envían cuando vuelvas a entrar con tu cuenta.'
-        : '¿Querés cerrar tu sesión?',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Cerrar sesión', style: 'destructive', onPress: () => logout() },
-      ]
-    );
   };
 
   const onClearDownloads = () => {
@@ -78,23 +61,9 @@ export default function AjustesScreen({ navigation }) {
 
   return (
     <>
-      <ScreenContainer header={<ScreenHeader title="Ajustes" />}>
-        {/* Perfil */}
-        <Panel onPress={() => navigation.navigate('Perfil')} accessibilityLabel="Editar mi perfil">
-          <Panel.Content style={styles.profile}>
-            <MemberAvatar member={{ color: theme.colors.primary, ...me, displayName, photoURL: user.photoURL }} size={52} />
-            <View style={{ flex: 1 }}>
-              <Text variant="titleMedium">{displayName}</Text>
-              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                {user.email}
-              </Text>
-            </View>
-            <List.Icon icon="pencil-outline" color={theme.colors.onSurfaceVariant} />
-          </Panel.Content>
-        </Panel>
-
+      <ScreenContainer>
         {/* Apariencia */}
-        <Text variant="titleMedium" style={styles.title}>
+        <Text variant="titleMedium" style={[styles.title, { marginTop: 0 }]}>
           Apariencia
         </Text>
         <SegmentedButtons
@@ -203,12 +172,6 @@ export default function AjustesScreen({ navigation }) {
               Editar viaje (fechas, colores, nombre)
             </Button>
           ) : null}
-          <Button mode="outlined" icon="swap-horizontal" onPress={() => navigation.navigate('Viajes')}>
-            Cambiar de viaje
-          </Button>
-          <Button mode="text" icon="logout" textColor={theme.colors.error} onPress={onLogout}>
-            Cerrar sesión
-          </Button>
         </View>
       </ScreenContainer>
       <Snackbar visible={!!snack} onDismiss={() => setSnack('')} duration={1800}>
@@ -219,7 +182,6 @@ export default function AjustesScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  profile: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   title: { marginTop: 24, marginBottom: 10 },
   codeRow: { flexDirection: 'row', alignItems: 'center' },
   code: { flex: 1, fontFamily: heading, fontSize: 34, letterSpacing: 6 },

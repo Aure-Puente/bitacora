@@ -10,9 +10,9 @@ import { radius, space } from '../theme/tokens';
 const TABS = {
   Inicio: ['home-variant', 'home-variant-outline', 'Inicio'],
   Plan: ['map', 'map-outline', 'Plan'],
+  Bitacora: ['book-open-page-variant', 'book-open-page-variant-outline', 'Bitácora'],
   Dinero: ['wallet', 'wallet-outline', 'Dinero'],
-  Reservas: ['ticket-confirmation', 'ticket-confirmation-outline', 'Reservas'],
-  Ajustes: ['cog', 'cog-outline', 'Ajustes'],
+  Mas: ['dots-horizontal-circle', 'dots-horizontal-circle-outline', 'Más'],
 };
 
 function TabButton({ route, focused, onPress, onLongPress }) {

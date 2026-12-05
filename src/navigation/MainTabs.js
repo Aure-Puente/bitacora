@@ -5,11 +5,11 @@ import CuotaReminders from '../components/CuotaReminders';
 import LoadingView from '../components/LoadingView';
 import TabBar from '../components/TabBar';
 import { useTrip } from '../context/TripContext';
-import AjustesScreen from '../screens/AjustesScreen';
+import BitacoraScreen from '../screens/BitacoraScreen';
 import DineroScreen from '../screens/DineroScreen';
 import InicioScreen from '../screens/InicioScreen';
+import MasScreen from '../screens/MasScreen';
 import PlanScreen from '../screens/PlanScreen';
-import ReservasScreen from '../screens/ReservasScreen';
 
 const Tab = createBottomTabNavigator();
 
@@ -31,9 +31,9 @@ export default function MainTabs({ navigation }) {
       <Tab.Navigator screenOptions={{ headerShown: false }} tabBar={(props) => <TabBar {...props} />}>
         <Tab.Screen name="Inicio" component={InicioScreen} />
         <Tab.Screen name="Plan" component={PlanScreen} />
+        <Tab.Screen name="Bitacora" component={BitacoraScreen} />
         <Tab.Screen name="Dinero" component={DineroScreen} />
-        <Tab.Screen name="Reservas" component={ReservasScreen} />
-        <Tab.Screen name="Ajustes" component={AjustesScreen} />
+        <Tab.Screen name="Mas" component={MasScreen} />
       </Tab.Navigator>
     </>
   );

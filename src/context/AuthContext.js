@@ -52,7 +52,7 @@ export function AuthProvider({ children }) {
         .then(refreshUser)
         .catch((e) => {
           console.warn('No se pudo subir la foto de perfil:', e);
-          Alert.alert('Tu cuenta está lista', 'No pudimos subir la foto. Podés cargarla en Ajustes → tu perfil.');
+          Alert.alert('Tu cuenta está lista', 'No pudimos subir la foto. Podés cargarla en Más → tu perfil.');
         });
     }
   }, [refreshUser]);
