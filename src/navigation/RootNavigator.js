@@ -5,7 +5,6 @@ import { useTheme } from 'react-native-paper';
 import { useAuth } from '../context/AuthContext';
 import { useTrip } from '../context/TripContext';
 import AgregarActividadScreen from '../screens/AgregarActividadScreen';
-import AgregarContactoScreen from '../screens/AgregarContactoScreen';
 import AgregarGastoScreen from '../screens/AgregarGastoScreen';
 import AgregarReservaScreen from '../screens/AgregarReservaScreen';
 import AgregarTareaScreen from '../screens/AgregarTareaScreen';
@@ -90,7 +89,7 @@ export default function RootNavigator() {
         component={CrearViajeScreen}
         options={({ route }) => ({ title: route.params && route.params.editing ? 'Editar viaje' : 'Nuevo viaje' })}
       />
-      <Stack.Screen name="UnirseViaje" component={UnirseViajeScreen} options={{ title: 'Unirme a un viaje' }} />
+      <Stack.Screen name="UnirseViaje" component={UnirseViajeScreen} options={{ title: '' }} />
       <Stack.Screen
         name="AgregarGasto"
         component={AgregarGastoScreen}
@@ -119,13 +118,6 @@ export default function RootNavigator() {
         component={AgregarReservaScreen}
         options={({ route }) => ({
           title: route.params && route.params.bookingId ? 'Editar reserva' : 'Nueva reserva',
-        })}
-      />
-      <Stack.Screen
-        name="AgregarContacto"
-        component={AgregarContactoScreen}
-        options={({ route }) => ({
-          title: route.params && route.params.contactId ? 'Editar contacto' : 'Nuevo contacto',
         })}
       />
       <Stack.Screen

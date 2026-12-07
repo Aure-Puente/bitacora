@@ -1,16 +1,18 @@
-import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { Button, HelperText, Icon, SegmentedButtons, Text, TextInput, useTheme } from 'react-native-paper';
+import React, { useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Button, HelperText, Icon, IconButton, Modal, Portal, SegmentedButtons, Text, TextInput, useTheme } from 'react-native-paper';
+import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 
 import ColorPicker from '../components/ColorPicker';
 import DateTimeField from '../components/DateTimeField';
+import Section from '../components/FormSection';
 import ScreenContainer from '../components/ScreenContainer';
 import TripIcon from '../components/TripIcon';
 import { useTrip } from '../context/TripContext';
 import { radius, space } from '../theme/tokens';
 import { DEFAULT_TRIP_COLOR, DEFAULT_TRIP_ICON, TRIP_ICONS, tripColorOf, tripIconOf } from '../theme/tripThemes';
-import { normalizeHex } from '../utils/color';
-import { toDate } from '../utils/dates';
+import { normalizeHex, readableOn } from '../utils/color';
+import { formatShortDate, toDate, tripLengthText } from '../utils/dates';
 import { friendlyError } from '../utils/firebaseErrors';
 import { CURRENCIES } from '../utils/money';
 
@@ -21,14 +23,24 @@ function defaultDeparture() {
   return d;
 }
 
-function Group({ title, children }) {
+function IconCell({ name, selected, color, onPress }) {
+  const theme = useTheme();
   return (
-    <View style={styles.group}>
-      <Text variant="titleSmall" style={styles.groupTitle}>
-        {title}
-      </Text>
-      {children}
-    </View>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      accessibilityLabel={`Ícono ${name}`}
+      style={[
+        styles.iconCell,
+        {
+          backgroundColor: selected ? color : theme.colors.surfaceVariant,
+          borderColor: selected ? color : 'transparent',
+        },
+      ]}
+    >
+      <Icon source={name} size={24} color={selected ? readableOn(color) : theme.colors.onSurfaceVariant} />
+    </Pressable>
   );
 }
 
@@ -52,21 +64,38 @@ export default function CrearViajeScreen({ navigation, route }) {
     d.setHours(20, 0, 0, 0);
     return d;
   });
+  const [allIcons, setAllIcons] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null); // { field: 'name' | 'dates' | null, text }
+  const scrollRef = useRef(null);
+  const nameRef = useRef(null);
+
+  // La fila de íconos arranca con el elegido al principio (se arma una sola vez para que no salte al tocar).
+  const [rowIcons] = useState(() => [icon, ...TRIP_ICONS.filter((i) => i !== icon)]);
+
+  const datesOk = returnDate.getTime() > departure.getTime();
+  // El aviso de fechas se va solo cuando se corrigen.
+  const shownError = error && !(error.field === 'dates' && datesOk) ? error : null;
+  const length = datesOk ? tripLengthText(departure, returnDate) : '';
+  // "3 feb → 10 feb 2027": el año una sola vez (y solo si no es el actual).
+  const sameYear = departure.getFullYear() === returnDate.getFullYear();
+  const range = `${formatShortDate(departure, sameYear ? departure : undefined)} → ${formatShortDate(returnDate)}`;
 
   const onSave = async () => {
-    setError('');
+    setError(null);
     if (!name.trim()) {
-      setError('Poné un nombre al viaje.');
+      setError({ field: 'name', text: 'Falta el nombre del viaje.' });
+      // Lleva al campo y lo deja listo para escribir.
+      if (scrollRef.current) scrollRef.current.scrollTo({ y: 0, animated: true });
+      if (nameRef.current) nameRef.current.focus();
       return;
     }
     if (!normalizeHex(color)) {
-      setError('El color no es válido.');
+      setError({ field: null, text: 'El color no es válido.' });
       return;
     }
-    if (returnDate.getTime() <= departure.getTime()) {
-      setError('El regreso tiene que ser después de la salida.');
+    if (!datesOk) {
+      setError({ field: 'dates', text: 'El regreso tiene que ser después de la salida.' });
       return;
     }
     setSaving(true);
@@ -89,81 +118,146 @@ export default function CrearViajeScreen({ navigation, route }) {
         navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
       }
     } catch (e) {
-      setError(friendlyError(e));
+      setError({ field: null, text: friendlyError(e) });
       setSaving(false);
     }
   };
 
   return (
     <ScreenContainer
+      scrollRef={scrollRef}
       footer={
-        <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} contentStyle={{ height: 52 }}>
-          {editing ? 'Guardar cambios' : 'Crear viaje'}
-        </Button>
+        <View style={{ gap: space.md }}>
+          {shownError ? (
+            <Animated.View
+              key={shownError.text}
+              entering={FadeInDown.duration(220)}
+              exiting={FadeOut.duration(150)}
+              accessibilityLiveRegion="polite"
+              style={[styles.errorCard, { backgroundColor: theme.colors.errorContainer }]}
+            >
+              <Icon source="alert-circle-outline" size={20} color={theme.colors.onErrorContainer} />
+              <Text variant="bodyMedium" style={{ flex: 1, color: theme.colors.onErrorContainer }}>
+                {shownError.text}
+              </Text>
+            </Animated.View>
+          ) : null}
+          <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} contentStyle={{ height: 52 }}>
+            {editing ? 'Guardar cambios' : 'Crear viaje'}
+          </Button>
+        </View>
       }
     >
       {/* Vista previa: así se va a ver en Mis viajes */}
       <View style={[styles.preview, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
-        <TripIcon icon={icon} color={color} size={56} />
-        <View style={{ flex: 1 }}>
-          <Text variant="titleLarge" numberOfLines={1}>
+        <TripIcon icon={icon} color={color} size={60} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="titleLarge" numberOfLines={1} style={!name.trim() ? { color: theme.colors.onSurfaceVariant } : null}>
             {name.trim() || 'Nombre del viaje'}
           </Text>
           <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }} numberOfLines={1}>
             {destination.trim() || 'Destino'}
           </Text>
+          <View style={styles.previewDates}>
+            <Icon source="calendar-range" size={14} color={color} />
+            <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }} numberOfLines={1}>
+              {range}
+              {length ? ` · ${length.split(' · ')[0]}` : ''}
+            </Text>
+          </View>
         </View>
-        <View style={[styles.previewBar, { backgroundColor: color }]} />
       </View>
 
-      <Group title="Datos">
-        <TextInput label="Nombre del viaje" mode="outlined" value={name} onChangeText={setName} placeholder="Ej: Mendoza" />
-        <TextInput
-          label="Destino"
-          mode="outlined"
-          value={destination}
-          onChangeText={setDestination}
-          placeholder="Ej: Mendoza, Argentina"
-        />
-        <HelperText type="info" visible style={styles.helper}>
-          Con "Ciudad, País" el clima de Inicio encuentra el lugar justo.
-        </HelperText>
-      </Group>
-
-      <Group title="Ícono">
-        <View style={styles.icons}>
-          {TRIP_ICONS.map((name_) => {
-            const selected = icon === name_;
-            return (
-              <Pressable
-                key={name_}
-                onPress={() => setIcon(name_)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected }}
-                accessibilityLabel={`Ícono ${name_}`}
-                style={[
-                  styles.iconCell,
-                  {
-                    backgroundColor: selected ? color : theme.colors.surface,
-                    borderColor: selected ? color : theme.colors.outlineVariant,
-                  },
-                ]}
-              >
-                <Icon source={name_} size={24} color={selected ? '#FFFFFF' : theme.colors.onSurfaceVariant} />
-              </Pressable>
-            );
-          })}
+      <Section icon="text-box-outline" title="Datos">
+        <View>
+          <TextInput
+            ref={nameRef}
+            label="Nombre del viaje"
+            mode="outlined"
+            value={name}
+            onChangeText={(t) => {
+              setName(t);
+              if (error && error.field === 'name') setError(null);
+            }}
+            placeholder="Ej: Escapada de verano"
+            error={!!error && error.field === 'name'}
+            style={{ backgroundColor: theme.colors.surface }}
+          />
+          {error && error.field === 'name' ? (
+            <HelperText type="error" visible style={styles.helper}>
+              Ponele un nombre para reconocerlo en Mis viajes.
+            </HelperText>
+          ) : null}
         </View>
-      </Group>
+        <View>
+          <TextInput
+            label="Destino"
+            mode="outlined"
+            value={destination}
+            onChangeText={setDestination}
+            placeholder="Ej: Mendoza, Argentina"
+            left={<TextInput.Icon icon="map-marker-outline" />}
+            style={{ backgroundColor: theme.colors.surface }}
+          />
+          <HelperText type="info" visible style={styles.helper}>
+            Con "Ciudad, País" el clima de Inicio encuentra el lugar justo.
+          </HelperText>
+        </View>
+      </Section>
 
-      <Group title="Color del viaje">
-        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: space.md }}>
-          Marca los detalles del viaje (su ícono y algunas líneas). La app mantiene siempre sus colores.
+      <Section icon="calendar-range" title="Fechas">
+        <DateTimeField label="Salida (vuelo)" value={departure} onChange={setDeparture} />
+        <DateTimeField label="Regreso" value={returnDate} onChange={setReturnDate} />
+        <View
+          style={[
+            styles.length,
+            { backgroundColor: datesOk ? theme.colors.secondaryContainer : theme.colors.errorContainer },
+          ]}
+        >
+          <Icon
+            source={datesOk ? 'weather-night' : 'alert-circle-outline'}
+            size={18}
+            color={datesOk ? theme.colors.onSecondaryContainer : theme.colors.onErrorContainer}
+          />
+          <Text
+            variant="labelLarge"
+            style={{ color: datesOk ? theme.colors.onSecondaryContainer : theme.colors.onErrorContainer }}
+          >
+            {datesOk ? length : 'El regreso tiene que ser después de la salida'}
+          </Text>
+        </View>
+        {initial && initial.departureBookingId ? (
+          <HelperText type="info" visible style={styles.helper}>
+            La salida sigue a un vuelo de Reservas. Si la cambiás acá, deja de seguirlo.
+          </HelperText>
+        ) : null}
+      </Section>
+
+      <Section icon="palette-outline" title="Estilo">
+        <View style={styles.subHead}>
+          <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant, flex: 1 }}>
+            Ícono
+          </Text>
+          <Button compact mode="text" onPress={() => setAllIcons(true)}>
+            Ver todos
+          </Button>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.iconRow} contentContainerStyle={styles.iconRowContent}>
+          {rowIcons.map((n) => (
+            <IconCell key={n} name={n} color={color} selected={icon === n} onPress={() => setIcon(n)} />
+          ))}
+        </ScrollView>
+
+        <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant, marginTop: space.sm }}>
+          Color
         </Text>
         <ColorPicker value={color} onChange={setColor} />
-      </Group>
+        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+          Marca los detalles del viaje (su ícono y algunas líneas). La app mantiene siempre sus colores.
+        </Text>
+      </Section>
 
-      <Group title="Moneda">
+      <Section icon="cash-multiple" title="Moneda">
         <SegmentedButtons
           value={currency}
           onValueChange={setCurrency}
@@ -174,24 +268,37 @@ export default function CrearViajeScreen({ navigation, route }) {
             La moneda no se puede cambiar una vez creado el viaje.
           </HelperText>
         ) : null}
-      </Group>
+      </Section>
 
-      <Group title="Fechas">
-        <DateTimeField label="Salida (vuelo)" value={departure} onChange={setDeparture} />
-        <DateTimeField label="Regreso" value={returnDate} onChange={setReturnDate} />
-        {initial && initial.departureBookingId ? (
-          <HelperText type="info" visible style={styles.helper}>
-            La salida sigue a un vuelo de Reservas. Si la cambiás acá, deja de seguirlo.
-          </HelperText>
-        ) : null}
-      </Group>
-
-      {error ? (
-        <HelperText type="error" visible>
-          {error}
-        </HelperText>
-      ) : null}
-
+      {/* Todos los íconos */}
+      <Portal>
+        <Modal
+          visible={allIcons}
+          onDismiss={() => setAllIcons(false)}
+          contentContainerStyle={[styles.sheet, { backgroundColor: theme.colors.surface }]}
+        >
+          <View style={styles.sheetHead}>
+            <Text variant="titleLarge" style={{ flex: 1 }}>
+              Elegí un ícono
+            </Text>
+            <IconButton icon="close" onPress={() => setAllIcons(false)} accessibilityLabel="Cerrar" />
+          </View>
+          <View style={styles.grid}>
+            {TRIP_ICONS.map((n) => (
+              <IconCell
+                key={n}
+                name={n}
+                color={color}
+                selected={icon === n}
+                onPress={() => {
+                  setIcon(n);
+                  setAllIcons(false);
+                }}
+              />
+            ))}
+          </View>
+        </Modal>
+      </Portal>
     </ScreenContainer>
   );
 }
@@ -204,19 +311,31 @@ const styles = StyleSheet.create({
     padding: space.lg,
     borderRadius: radius.xl,
     borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
   },
-  previewBar: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 5 },
-  group: { marginTop: space.xl, gap: space.md },
-  groupTitle: { marginBottom: -space.xs },
-  helper: { marginTop: -space.sm },
-  icons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  previewDates: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  subHead: { flexDirection: 'row', alignItems: 'center', marginBottom: -space.sm },
+  helper: { paddingHorizontal: 0, marginBottom: -space.sm },
+  length: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    alignSelf: 'flex-start',
+    borderRadius: radius.pill,
+    paddingHorizontal: space.md,
+    paddingVertical: 6,
+  },
+  iconRow: { flexGrow: 0, marginHorizontal: -space.lg },
+  iconRowContent: { gap: space.sm, paddingHorizontal: space.lg },
   iconCell: {
     width: 48,
     height: 48,
     borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  errorCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, paddingHorizontal: space.lg, borderRadius: radius.md },
+  sheet: { margin: space.lg, borderRadius: radius.xl, padding: space.lg },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', marginBottom: space.md },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center' },
 });

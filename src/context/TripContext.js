@@ -39,7 +39,7 @@ export function TripProvider({ children }) {
   // Viaje recién creado o al que me acabo de unir: puede tardar un instante en llegar a la lista.
   const pendingTripRef = useRef(null);
 
-  const [members, setMembers] = useState([]);
+  const [allMembers, setMembers] = useState([]); // incluye a quienes salieron (leftAt)
   const [expenses, setExpenses] = useState([]);
   const [expensesLoaded, setExpensesLoaded] = useState(null); // id del viaje cuyos gastos ya llegaron
   const [settlements, setSettlements] = useState([]);
@@ -197,13 +197,16 @@ export function TripProvider({ children }) {
     [trips, currentTripId]
   );
 
+  // members: quienes siguen en el viaje. membersById: todos, así el nombre de quien salió
+  // se sigue viendo en sus gastos, comentarios y entradas del diario.
+  const members = useMemo(() => allMembers.filter((m) => !m.leftAt), [allMembers]);
   const membersById = useMemo(() => {
     const map = {};
-    members.forEach((m) => {
+    allMembers.forEach((m) => {
       map[m.uid || m.id] = m;
     });
     return map;
-  }, [members]);
+  }, [allMembers]);
 
   const balances = useMemo(
     () => computeBalances(members.map((m) => m.uid || m.id), expenses, settlements),

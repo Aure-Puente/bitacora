@@ -11,6 +11,27 @@ export function generateTripCode(length = 6) {
   return out;
 }
 
+export const TRIP_CODE_LENGTH = 6;
+
+// Deja solo letras y números, en mayúscula (lo que se escribe en los casilleros).
+export function cleanTripCode(text, max = TRIP_CODE_LENGTH) {
+  return String(text || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, max);
+}
+
+// Saca el código de un texto pegado: el mensaje de invitación entero ("…con el código: ABC234")
+// o solo el código. Devuelve '' si no encuentra uno válido.
+export function extractTripCode(text) {
+  const upper = String(text || '').toUpperCase();
+  const valid = new RegExp(`^[${CODE_CHARS}]{${TRIP_CODE_LENGTH}}$`);
+  const after = upper.match(/C[OÓ]DIGO:?\s*([A-Z0-9]+)/);
+  if (after && valid.test(after[1])) return after[1];
+  const words = upper.split(/[^A-Z0-9]+/).filter((w) => valid.test(w));
+  return words.length ? words[words.length - 1] : '';
+}
+
 export function hashString(str) {
   let h = 0;
   for (let i = 0; i < str.length; i += 1) {

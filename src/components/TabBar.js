@@ -1,16 +1,18 @@
 import React, { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon, Text, useTheme } from 'react-native-paper';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { tick } from '../services/haptics';
 import { radius, space } from '../theme/tokens';
+import CompassRose from './CompassRose';
 
 // [ícono activo, ícono inactivo, texto]
 const TABS = {
   Inicio: ['home-variant', 'home-variant-outline', 'Inicio'],
   Plan: ['map', 'map-outline', 'Plan'],
-  Bitacora: ['book-open-page-variant', 'book-open-page-variant-outline', 'Bitácora'],
+  Bitacora: [null, null, 'Bitácora'], // la rosa de los vientos del logo (CompassRose)
   Dinero: ['wallet', 'wallet-outline', 'Dinero'],
   Mas: ['dots-horizontal-circle', 'dots-horizontal-circle-outline', 'Más'],
 };
@@ -27,29 +29,57 @@ function TabButton({ route, focused, onPress, onLongPress }) {
     transform: [{ scaleX: 0.6 + grow.value * 0.4 }],
   }));
 
+  // Al apretar se achica apenas y al soltar vuelve a su tamaño (sin rebote).
+  const press = useSharedValue(1);
+  const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: press.value }] }));
+
+  // La rosa de Bitácora gira y se acomoda al elegirla, como una brújula.
+  const spin = useSharedValue(0);
+  const compass = route.name === 'Bitacora';
+  useEffect(() => {
+    if (!focused || !compass) return;
+    spin.value = -50;
+    spin.value = withSpring(0, { damping: 5, stiffness: 90 });
+  }, [focused, compass, spin]);
+  const iconStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value}deg` }] }));
+
+  const color = focused ? theme.colors.primary : theme.colors.onSurfaceVariant;
+
   return (
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
+      onPressIn={() => {
+        press.value = withTiming(0.92, { duration: 90 });
+      }}
+      onPressOut={() => {
+        press.value = withTiming(1, { duration: 140 });
+      }}
       accessibilityRole="tab"
       accessibilityState={{ selected: focused }}
       accessibilityLabel={label}
       style={styles.button}
     >
-      <View style={styles.iconWrap}>
-        <Animated.View style={[styles.pill, { backgroundColor: theme.colors.primaryContainer }, pill]} />
-        <Icon
-          source={focused ? active : inactive}
-          size={24}
-          color={focused ? theme.colors.primary : theme.colors.onSurfaceVariant}
-        />
-      </View>
-      <Text
-        variant="labelSmall"
-        style={{ color: focused ? theme.colors.onSurface : theme.colors.onSurfaceVariant, marginTop: 4 }}
-      >
-        {label}
-      </Text>
+      <Animated.View style={[styles.content, pressStyle]}>
+        <View style={styles.iconWrap}>
+          <Animated.View style={[styles.pill, { backgroundColor: theme.colors.primaryContainer }, pill]} />
+          <Animated.View style={iconStyle}>
+            {compass ? (
+              <CompassRose
+                size={23}
+                color={color}
+                north={focused ? theme.colors.secondary : null}
+                hole={focused ? theme.colors.primaryContainer : theme.colors.surface}
+              />
+            ) : (
+              <Icon source={focused ? active : inactive} size={24} color={color} />
+            )}
+          </Animated.View>
+        </View>
+        <Text variant={focused ? 'labelMedium' : 'labelSmall'} style={[styles.label, { color: focused ? theme.colors.primary : theme.colors.onSurfaceVariant }]}>
+          {label}
+        </Text>
+      </Animated.View>
     </Pressable>
   );
 }
@@ -70,7 +100,10 @@ export default function TabBar({ state, navigation }) {
           const focused = state.index === index;
           const onPress = () => {
             const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-            if (!focused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
+            if (!focused && !event.defaultPrevented) {
+              tick();
+              navigation.navigate(route.name, route.params);
+            }
           };
           const onLongPress = () => navigation.emit({ type: 'tabLongPress', target: route.key });
           return (
@@ -97,6 +130,8 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
   },
   button: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 52 },
+  content: { alignItems: 'center' },
+  label: { marginTop: 4, fontSize: 11, lineHeight: 14 },
   iconWrap: { width: 60, height: 32, alignItems: 'center', justifyContent: 'center' },
   pill: { ...StyleSheet.absoluteFillObject, borderRadius: radius.pill },
 });

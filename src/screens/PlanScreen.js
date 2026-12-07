@@ -2,6 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { ProgressBar, useTheme } from 'react-native-paper';
 
+import StatusBarScrim, { useScrim } from '../components/StatusBarScrim';
 import HubCard from '../components/HubCard';
 import ScreenHeader from '../components/ScreenHeader';
 import { useAuth } from '../context/AuthContext';
@@ -18,6 +19,7 @@ import { taskSummary } from '../utils/tasks';
 // Pestaña Plan: un tablero con el estado de cada sección; al tocar una tarjeta se abre.
 export default function PlanScreen({ navigation }) {
   const theme = useTheme();
+  const scrim = useScrim();
   const { user } = useAuth();
   const { currentTrip } = useTrip();
   const tripId = currentTrip.id;
@@ -37,7 +39,8 @@ export default function PlanScreen({ navigation }) {
   const todo = taskSummary(tasks.tasks, user.uid);
 
   return (
-    <ScrollView style={{ backgroundColor: theme.colors.background }} contentContainerStyle={styles.content}>
+    <View style={{ flex: 1 }}>
+    <ScrollView onScroll={scrim.onScroll} scrollEventThrottle={16} style={{ backgroundColor: theme.colors.background }} contentContainerStyle={styles.content}>
       <ScreenHeader title="Plan" subtitle="Qué hacer, qué llevar y qué falta" onTripPress={() => navigation.navigate('Viajes')} />
       <View style={styles.grid}>
         <HubCard
@@ -82,6 +85,8 @@ export default function PlanScreen({ navigation }) {
         />
       </View>
     </ScrollView>
+      <StatusBarScrim covered={scrim.covered} hero={scrim.hero} />
+    </View>
   );
 }
 

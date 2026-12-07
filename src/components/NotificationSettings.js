@@ -1,15 +1,24 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, AppState, View } from 'react-native';
-import { Button, List } from 'react-native-paper';
+import { Alert, AppState, StyleSheet, View } from 'react-native';
+import { Button, Icon, Text, useTheme } from 'react-native-paper';
 
 import { useAuth } from '../context/AuthContext';
 import { useConnection } from '../context/ConnectionContext';
 import { notificationsAllowed, registerDevice, sendTestPush } from '../services/notificationService';
+import { radius, space } from '../theme/tokens';
 import { friendlyError } from '../utils/firebaseErrors';
 import Panel from './Panel';
 
+// De qué avisa la app (se muestra como chips).
+const TOPICS = [
+  ['cash-multiple', 'Gastos'],
+  ['calendar-clock', 'Cuotas'],
+  ['book-open-page-variant-outline', 'Diario'],
+];
+
 // Avisos en Ajustes: activarlos en este celular y probar que lleguen.
 export default function NotificationSettings() {
+  const theme = useTheme();
   const { user } = useAuth();
   const { online } = useConnection();
   const [allowed, setAllowed] = useState(null);
@@ -54,25 +63,71 @@ export default function NotificationSettings() {
       Alert.alert('Enviado', 'En unos segundos te tendría que llegar un aviso de prueba.');
     });
 
+  const on = !!allowed;
   return (
     <Panel>
-      <List.Item
-        title={allowed ? 'Avisos activados en este celular' : 'Avisos desactivados'}
-        description="Gastos nuevos, cuotas avisadas y confirmadas, el recordatorio mensual de cuotas, y entradas y comentarios del diario."
-        descriptionNumberOfLines={3}
-        left={(props) => <List.Icon {...props} icon={allowed ? 'bell-ring-outline' : 'bell-off-outline'} />}
-      />
-      <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 12 }}>
-        {allowed ? (
-          <Button mode="text" icon="send-outline" onPress={onTest} disabled={busy || !online}>
-            Probar un aviso
+      <Panel.Content style={{ gap: space.md }}>
+        <View style={styles.head}>
+          <View
+            style={[styles.bubble, { backgroundColor: on ? theme.colors.primaryContainer : theme.colors.surfaceVariant }]}
+          >
+            <Icon
+              source={on ? 'bell-ring-outline' : 'bell-off-outline'}
+              size={22}
+              color={on ? theme.colors.primary : theme.colors.onSurfaceVariant}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text variant="titleMedium">{on ? 'Avisos activados' : 'Avisos apagados'}</Text>
+            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+              {on ? 'Te llegan a este celular.' : 'No te enterás de lo que carga el grupo.'}
+            </Text>
+          </View>
+          <View style={[styles.dot, { backgroundColor: on ? theme.colors.success : theme.colors.outline }]} />
+        </View>
+
+        <View style={styles.topics}>
+          {TOPICS.map(([icon, label]) => (
+            <View key={label} style={[styles.topic, { backgroundColor: theme.colors.surfaceVariant }]}>
+              <Icon source={icon} size={14} color={theme.colors.onSurfaceVariant} />
+              <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                {label}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        {on ? (
+          <Button mode="outlined" icon="send-outline" onPress={onTest} disabled={busy || !online}>
+            Mandarme un aviso de prueba
           </Button>
         ) : (
-          <Button mode="contained-tonal" icon="bell-outline" onPress={onEnable} disabled={busy || allowed === null}>
+          <Button
+            mode="contained"
+            icon="bell-outline"
+            onPress={onEnable}
+            disabled={busy || allowed === null}
+            contentStyle={{ height: 44 }}
+          >
             Activar avisos
           </Button>
         )}
-      </View>
+      </Panel.Content>
     </Panel>
   );
 }
+
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  bubble: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  topics: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  topic: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: space.md,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+  },
+});

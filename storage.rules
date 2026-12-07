@@ -29,11 +29,17 @@ service firebase.storage {
         );
     }
 
+    // El único que queda en el viaje: al salir se borra todo, también lo que subieron los demás.
+    function isLastMember(tripId) {
+      return signedIn()
+        && firestore.get(/databases/(default)/documents/trips/$(tripId)).data.memberIds == [request.auth.uid];
+    }
+
     // Compartidos con el viaje (documentos del grupo, tickets y álbum)
     match /trips/{tripId}/group/{uid}/{name} {
       allow get: if isMember(tripId);
       allow create: if isMe(uid) && isMember(tripId) && validFile(name);
-      allow delete: if isMe(uid);
+      allow delete: if isMe(uid) || isLastMember(tripId);
     }
 
     // Documentos "solo yo"

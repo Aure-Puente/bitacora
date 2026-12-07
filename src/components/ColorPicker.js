@@ -34,10 +34,13 @@ function Slider({ colors, value, onChange, label }) {
   );
 }
 
-// Color del viaje: tonos sugeridos, barras de tono y luz, y el HEX para escribirlo.
+// Color del viaje: tonos sugeridos y un círculo "Personalizado" que despliega
+// las barras de tono y luz y el HEX para escribirlo.
 export default function ColorPicker({ value, onChange }) {
   const theme = useTheme();
   const [text, setText] = useState(value);
+  const isPreset = TRIP_COLORS.some((c) => c.toUpperCase() === value.toUpperCase());
+  const [custom, setCustom] = useState(!isPreset);
   const hsl = hexToHsl(value);
 
   useEffect(() => {
@@ -61,7 +64,10 @@ export default function ColorPicker({ value, onChange }) {
           return (
             <Pressable
               key={c}
-              onPress={() => onChange(c)}
+              onPress={() => {
+                onChange(c);
+                setCustom(false);
+              }}
               accessibilityRole="radio"
               accessibilityState={{ selected }}
               accessibilityLabel={`Color ${c}`}
@@ -71,54 +77,77 @@ export default function ColorPicker({ value, onChange }) {
             </Pressable>
           );
         })}
+        {/* Personalizado: arcoíris si no está elegido; el color propio si lo está. */}
+        <Pressable
+          onPress={() => setCustom((v) => !v)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: custom, selected: !isPreset }}
+          accessibilityLabel="Color personalizado"
+          style={[
+            styles.swatch,
+            { borderColor: !isPreset || custom ? theme.colors.onSurface : 'transparent', overflow: 'hidden' },
+          ]}
+        >
+          {isPreset ? (
+            <LinearGradient colors={HUES.slice(0, 12)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          ) : (
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: value }]} />
+          )}
+          <Icon source="tune-variant" size={18} color={isPreset ? theme.colors.onHero : readableOn(value)} />
+        </Pressable>
       </View>
 
-      <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-        Tono
-      </Text>
-      <Slider colors={HUES} value={hsl.h / 360} onChange={setHue} label="Tono" />
-      <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-        Luz
-      </Text>
-      <Slider
-        colors={[hslToHex(hsl.h, Math.max(hsl.s, 0.2), 0.2), hslToHex(hsl.h, Math.max(hsl.s, 0.2), 0.65)]}
-        value={(Math.min(Math.max(hsl.l, 0.2), 0.65) - 0.2) / 0.45}
-        onChange={setLight}
-        label="Luz"
-      />
-
-      <View style={styles.hexRow}>
-        <View style={[styles.preview, { backgroundColor: value }]} />
-        <TextInput
-          label="HEX"
-          mode="outlined"
-          value={text}
-          onChangeText={onText}
-          autoCapitalize="characters"
-          autoCorrect={false}
-          maxLength={7}
-          style={{ flex: 1 }}
-        />
-      </View>
-      {!normalizeHex(text) ? (
-        <HelperText type="error" visible style={{ marginTop: -space.sm }}>
-          Escribí un color de 6 dígitos, por ejemplo #6B1E3A.
-        </HelperText>
+      {custom ? (
+        <View style={[styles.custom, { backgroundColor: theme.colors.surfaceVariant }]}>
+          <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+            Tono
+          </Text>
+          <Slider colors={HUES} value={hsl.h / 360} onChange={setHue} label="Tono" />
+          <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+            Luz
+          </Text>
+          <Slider
+            colors={[hslToHex(hsl.h, Math.max(hsl.s, 0.2), 0.2), hslToHex(hsl.h, Math.max(hsl.s, 0.2), 0.65)]}
+            value={(Math.min(Math.max(hsl.l, 0.2), 0.65) - 0.2) / 0.45}
+            onChange={setLight}
+            label="Luz"
+          />
+          <View style={styles.hexRow}>
+            <View style={[styles.preview, { backgroundColor: value }]} />
+            <TextInput
+              label="HEX"
+              mode="outlined"
+              value={text}
+              onChangeText={onText}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              maxLength={7}
+              dense
+              style={{ flex: 1 }}
+            />
+          </View>
+          {!normalizeHex(text) ? (
+            <HelperText type="error" visible style={{ marginTop: -space.sm }}>
+              Escribí un color de 6 dígitos, por ejemplo #6B1E3A.
+            </HelperText>
+          ) : null}
+        </View>
       ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   swatch: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     borderWidth: 3,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  custom: { borderRadius: radius.md, padding: space.md, gap: space.sm },
   slider: { height: 32, justifyContent: 'center' },
   track: { height: 14, borderRadius: radius.pill },
   thumb: {
@@ -136,6 +165,6 @@ const styles = StyleSheet.create({
     shadowRadius: 3,
     shadowOffset: { width: 0, height: 1 },
   },
-  hexRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  preview: { width: 52, height: 52, borderRadius: radius.md },
+  hexRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.xs },
+  preview: { width: 44, height: 44, borderRadius: radius.md },
 });

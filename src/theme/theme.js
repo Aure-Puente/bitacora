@@ -37,7 +37,10 @@ export function buildTheme(isDark) {
   const p = isDark ? palettes.dark : palettes.light;
   const containerTarget = isDark ? p.background : '#FFFFFF';
   const primaryContainer = mix(p.primary, containerTarget, isDark ? 0.75 : 0.88);
-  const secondaryContainer = mix(p.secondary, containerTarget, isDark ? 0.75 : 0.8);
+  // En oscuro, cualquier ámbar oscurecido queda marrón u oliva: el fondo es el gris azulado de la app
+  // (un punto más claro) y el ámbar va en el texto y los íconos.
+  const secondaryContainer = isDark ? mix(p.surfaceVariant, '#FFFFFF', 0.05) : mix(p.secondary, containerTarget, 0.8);
+  const onSecondaryContainer = isDark ? p.secondary : mix(p.secondary, '#000000', 0.62);
 
   return {
     ...base,
@@ -53,11 +56,11 @@ export function buildTheme(isDark) {
       secondary: p.secondary,
       onSecondary: readableOn(p.secondary),
       secondaryContainer,
-      onSecondaryContainer: isDark ? '#FFFFFF' : mix(p.secondary, '#000000', 0.62),
+      onSecondaryContainer,
       tertiary: p.secondary,
       onTertiary: readableOn(p.secondary),
       tertiaryContainer: secondaryContainer,
-      onTertiaryContainer: isDark ? '#FFFFFF' : mix(p.secondary, '#000000', 0.62),
+      onTertiaryContainer: onSecondaryContainer,
       background: p.background,
       onBackground: p.onSurface,
       surface: p.surface,
@@ -68,6 +71,8 @@ export function buildTheme(isDark) {
       outlineVariant: p.outlineVariant,
       error: p.error,
       onError: '#FFFFFF',
+      errorContainer: mix(p.error, containerTarget, isDark ? 0.82 : 0.9),
+      onErrorContainer: isDark ? '#FFFFFF' : mix(p.error, '#000000', 0.45),
       success: p.success,
       // Fondo de la portada de Inicio y del splash: degradado de la marca.
       heroStart: p.heroStart,

@@ -2,6 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Text, useTheme } from 'react-native-paper';
 
+import StatusBarScrim, { useScrim } from '../components/StatusBarScrim';
 import BudgetCard from '../components/BudgetCard';
 import HubCard from '../components/HubCard';
 import ScreenHeader from '../components/ScreenHeader';
@@ -17,6 +18,7 @@ import { byCategory } from '../utils/stats';
 // Pestaña Dinero: el total, tu saldo y el acceso a cada sección.
 export default function DineroScreen({ navigation }) {
   const theme = useTheme();
+  const scrim = useScrim();
   const { user } = useAuth();
   const { currentTrip, expenses, totalCents, balances, transfers, currency, expensesLoading } = useTrip();
   const { plans, loading: plansLoading } = usePlans(currentTrip.id);
@@ -28,7 +30,8 @@ export default function DineroScreen({ navigation }) {
   const last = expenses[0];
 
   return (
-    <ScrollView style={{ backgroundColor: theme.colors.background }} contentContainerStyle={styles.content}>
+    <View style={{ flex: 1 }}>
+    <ScrollView onScroll={scrim.onScroll} scrollEventThrottle={16} style={{ backgroundColor: theme.colors.background }} contentContainerStyle={styles.content}>
       <ScreenHeader title="Dinero" onTripPress={() => navigation.navigate('Viajes')} />
       <View style={styles.body}>
         <View style={[styles.summary, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
@@ -93,6 +96,8 @@ export default function DineroScreen({ navigation }) {
         />
       </View>
     </ScrollView>
+      <StatusBarScrim covered={scrim.covered} hero={scrim.hero} />
+    </View>
   );
 }
 

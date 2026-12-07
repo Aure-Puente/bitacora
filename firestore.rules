@@ -17,6 +17,10 @@ service cloud.firestore {
       return signedIn() && request.auth.uid in get(tripPath(tripId)).data.memberIds;
     }
 
+    function isLastMember(tripId) {
+      return signedIn() && get(tripPath(tripId)).data.memberIds == [request.auth.uid];
+    }
+
     // Perfil de usuario: solo el dueño.
     match /users/{uid} {
       allow read, write: if signedIn() && request.auth.uid == uid;
@@ -26,7 +30,10 @@ service cloud.firestore {
     match /tripCodes/{code} {
       allow get: if signedIn();
       allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
-      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+      // Lo borra quien lo creó, o el último integrante al borrar el viaje.
+      allow delete: if signedIn() && (
+        resource.data.ownerId == request.auth.uid || isLastMember(resource.data.tripId)
+      );
     }
 
     match /trips/{tripId} {
@@ -37,11 +44,12 @@ service cloud.firestore {
         && request.resource.data.memberIds == [request.auth.uid];
 
       allow update: if signedIn() && (
-        // El creador edita el viaje (sin cambiar el dueño ni el código)
+        // El creador edita el viaje (sin cambiar el dueño, el código ni quiénes viajan)
         (
           request.auth.uid == resource.data.ownerId
           && request.resource.data.ownerId == resource.data.ownerId
           && request.resource.data.code == resource.data.code
+          && request.resource.data.memberIds == resource.data.memberIds
         )
         ||
         // Alguien se une con el código: solo se agrega a sí mismo a memberIds
@@ -71,6 +79,19 @@ service cloud.firestore {
           )
         )
         ||
+        // Salir del viaje: cada uno se saca solo a sí mismo (no puede ser el último: ese borra el viaje).
+        // Si organizaba, la organización pasa a alguien que queda.
+        (
+          request.auth.uid in resource.data.memberIds
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'ownerId'])
+          && request.resource.data.memberIds == resource.data.memberIds.removeAll([request.auth.uid])
+          && request.resource.data.memberIds.size() >= 1
+          && (
+            request.resource.data.ownerId == resource.data.ownerId && resource.data.ownerId != request.auth.uid
+            || (resource.data.ownerId == request.auth.uid && request.resource.data.ownerId in request.resource.data.memberIds)
+          )
+        )
+        ||
         // ...y cargar el link al álbum de Drive o Google Photos
         (
           request.auth.uid in resource.data.memberIds
@@ -90,7 +111,13 @@ service cloud.firestore {
         )
       );
 
-      allow delete: if false;
+      // Se borra solo cuando sale el último integrante.
+      allow delete: if signedIn() && resource.data.memberIds == [request.auth.uid];
+
+      // El último integrante puede borrar cualquier cosa del viaje antes de borrarlo (todas las subcolecciones).
+      match /{document=**} {
+        allow delete: if isLastMember(tripId);
+      }
 
       // Integrantes (perfil visible dentro del viaje)
       match /members/{memberId} {
@@ -287,10 +314,12 @@ service cloud.firestore {
         allow create: if isMember(tripId)
           && request.resource.data.ownerId == request.auth.uid
           && validFile(request.resource.data);
-        // Después solo se cambian el nombre y la reserva
+        // Después se cambian el nombre, la reserva y quién lo ve (moviéndolo de carpeta:
+        // validFile exige que la ruta nueva coincida con la visibilidad nueva).
         allow update: if isMember(tripId)
           && resource.data.ownerId == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'bookingId'])
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['name', 'bookingId', 'visibility', 'path', 'thumbPath'])
           && validFile(request.resource.data);
         allow delete: if isMember(tripId) && resource.data.ownerId == request.auth.uid;
       }

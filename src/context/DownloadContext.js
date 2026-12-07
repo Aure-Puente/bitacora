@@ -18,6 +18,8 @@ import { useTrip } from './TripContext';
 const DownloadContext = createContext(null);
 const indexKey = (uid) => `@bitacora/downloads/${uid}`;
 const AUTO_KEY = '@bitacora/autoDownload';
+// Los que se sacaron del celular a mano (no se vuelven a bajar solos).
+const skipKey = (uid) => `@bitacora/downloadSkip/${uid}`;
 
 // Archivos guardados en el celular para verlos sin internet.
 export function DownloadProvider({ children }) {
@@ -31,11 +33,20 @@ export function DownloadProvider({ children }) {
   const [loadedFor, setLoadedFor] = useState(null);
   const [auto, setAutoState] = useState(true);
   const [progress, setProgress] = useState(null); // { done, total }
+  const [skip, setSkipState] = useState([]);
 
   // El índice vigente, también para lo que sigue corriendo entre un render y otro.
   const indexRef = useRef({});
   const uidRef = useRef(uid);
   uidRef.current = uid;
+
+  const setSkip = useCallback((update) => {
+    setSkipState((prev) => {
+      const next = update(prev);
+      if (uidRef.current) AsyncStorage.setItem(skipKey(uidRef.current), JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }, []);
 
   const commit = useCallback((next) => {
     indexRef.current = next;
@@ -46,11 +57,12 @@ export function DownloadProvider({ children }) {
   useEffect(() => {
     indexRef.current = {};
     setIndex({});
+    setSkipState([]);
     setLoadedFor(null);
     if (!uid) return undefined;
     let cancelled = false;
-    Promise.all([AsyncStorage.getItem(indexKey(uid)), AsyncStorage.getItem(AUTO_KEY)])
-      .then(([raw, autoValue]) => {
+    Promise.all([AsyncStorage.getItem(indexKey(uid)), AsyncStorage.getItem(AUTO_KEY), AsyncStorage.getItem(skipKey(uid))])
+      .then(([raw, autoValue, skipped]) => {
         if (cancelled) return;
         const stored = raw ? JSON.parse(raw) : {};
         // Descarta lo que ya no está en el celular.
@@ -58,6 +70,7 @@ export function DownloadProvider({ children }) {
         indexRef.current = removeFromIndex(stored, missing);
         setIndex(indexRef.current);
         setAutoState(autoValue !== 'no');
+        setSkipState(skipped ? JSON.parse(skipped) : []);
       })
       .catch(() => {})
       .finally(() => {
@@ -108,10 +121,10 @@ export function DownloadProvider({ children }) {
   // Descarga automática de documentos y limpieza de lo que se borró.
   useEffect(() => {
     if (!uid || loadedFor !== uid || !currentTripId) return;
-    const plan = planDownloads({ files, index: indexRef.current, tripId: currentTripId, auto, synced });
+    const plan = planDownloads({ files, index: indexRef.current, tripId: currentTripId, auto, synced, skip });
     if (plan.remove.length) removePaths(plan.remove);
     if (online && plan.download.length) saveMany(plan.download, currentTripId).catch(() => {});
-  }, [uid, loadedFor, currentTripId, files, auto, synced, online, saveMany, removePaths]);
+  }, [uid, loadedFor, currentTripId, files, auto, synced, skip, online, saveMany, removePaths]);
 
   const setAuto = useCallback((value) => {
     setAutoState(value);
@@ -125,11 +138,20 @@ export function DownloadProvider({ children }) {
       progress,
       summary: indexSummary(index),
       isDownloaded: (file) => isDownloadedIn(index, file),
-      save: (list) => saveMany(list, currentTripId),
-      remove: (file) => removePaths(pathsOf(file)),
+      // Guardar a mano: también lo saca de la lista de "no bajar solo".
+      save: (list) => {
+        const ids = list.map((f) => f.id);
+        setSkip((prev) => prev.filter((id) => !ids.includes(id)));
+        return saveMany(list, currentTripId);
+      },
+      // Sacar del celular: queda anotado para que la descarga automática no lo vuelva a bajar.
+      remove: (file) => {
+        setSkip((prev) => (prev.includes(file.id) ? prev : [...prev, file.id]));
+        removePaths(pathsOf(file));
+      },
       clear: () => removePaths(Object.keys(indexRef.current)),
     }),
-    [auto, setAuto, progress, index, saveMany, removePaths, currentTripId]
+    [auto, setAuto, progress, index, saveMany, removePaths, currentTripId, setSkip]
   );
   return <DownloadContext.Provider value={value}>{children}</DownloadContext.Provider>;
 }

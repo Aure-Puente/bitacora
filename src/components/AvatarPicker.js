@@ -8,7 +8,7 @@ import MemberAvatar from './MemberAvatar';
 import OptionsDialog from './OptionsDialog';
 
 // Foto de perfil que se puede tocar para cambiarla. onChange recibe la ruta local nueva o null (quitar).
-export default function AvatarPicker({ member, size = 112, busy = false, onChange }) {
+export default function AvatarPicker({ member, size = 112, busy = false, onChange, badgeBorder }) {
   const theme = useTheme();
   const [choosing, setChoosing] = useState(false);
 
@@ -39,7 +39,7 @@ export default function AvatarPicker({ member, size = 112, busy = false, onChang
         <View
           style={[
             styles.badge,
-            { backgroundColor: theme.colors.primary, borderColor: theme.colors.background },
+            { backgroundColor: theme.colors.primary, borderColor: badgeBorder || theme.colors.background },
           ]}
         >
           {busy ? (

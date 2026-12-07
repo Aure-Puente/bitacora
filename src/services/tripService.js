@@ -1,6 +1,6 @@
 import { generateTripCode, pickMemberColor } from '../utils/code';
 import { db } from './firebase';
-import { arrayUnion, collection, doc, getDoc, serverTimestamp, Timestamp } from './sdk/firestore';
+import { arrayUnion, collection, deleteField, doc, getDoc, serverTimestamp, Timestamp } from './sdk/firestore';
 import { ensureOnline, updateDoc, writeBatch } from './syncService';
 
 function memberPayload(user) {
@@ -92,7 +92,12 @@ export async function joinTripByCode(user, rawCode, myTripIds = []) {
 
   const batch = writeBatch(db);
   batch.update(doc(db, 'trips', tripId), { memberIds: arrayUnion(user.uid) });
-  batch.set(doc(db, 'trips', tripId, 'members', user.uid), memberPayload(user), { merge: true });
+  // Si ya había estado y salió, vuelve a contar como integrante (se borra leftAt).
+  batch.set(
+    doc(db, 'trips', tripId, 'members', user.uid),
+    { ...memberPayload(user), leftAt: deleteField() },
+    { merge: true }
+  );
   await batch.commitNow();
   return tripId;
 }

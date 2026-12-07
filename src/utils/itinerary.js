@@ -58,6 +58,18 @@ export function formatDayRelative(key, now) {
   return formatDayLong(key);
 }
 
+// Cuánto falta (o cuánto pasó) hasta un día: "en 58 días", "pasado mañana", "ayer", "hace 3 días".
+// Hoy y mañana devuelven '' porque formatDayRelative ya lo dice.
+export function dayDistance(key, now) {
+  const target = dayKeyToDate(key);
+  const today = dayKeyToDate(dayKey(now));
+  const days = Math.round((target.getTime() - today.getTime()) / 864e5);
+  if (days === 0 || days === 1) return '';
+  if (days === 2) return 'pasado mañana';
+  if (days === -1) return 'ayer';
+  return days > 0 ? `en ${days} días` : `hace ${-days} días`;
+}
+
 export function compareActivities(a, b) {
   return (a.order || 0) - (b.order || 0) || String(a.id).localeCompare(String(b.id));
 }

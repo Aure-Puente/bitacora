@@ -4,7 +4,9 @@ import { ActivityIndicator, IconButton, Text, useTheme } from 'react-native-pape
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import CollectionState from '../components/CollectionState';
+import ConfirmDialog from '../components/ConfirmDialog';
 import EmptyState from '../components/EmptyState';
+import FileThumb from '../components/FileThumb';
 import MemberAvatar from '../components/MemberAvatar';
 import ZoomableImage from '../components/ZoomableImage';
 import { useAuth } from '../context/AuthContext';
@@ -27,6 +29,7 @@ export default function VerArchivoScreen({ navigation, route }) {
   const { files, loading, error } = useFiles(currentTrip && currentTrip.id, user.uid);
   const [fileId, setFileId] = useState(route.params.fileId);
   const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const downloads = useDownloads();
 
   const file = files.find((f) => f.id === fileId);
@@ -48,22 +51,17 @@ export default function VerArchivoScreen({ navigation, route }) {
     }
   };
 
-  const onDelete = () => {
-    Alert.alert('Eliminar', `¿Eliminar "${file.name}"? No se puede deshacer.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Eliminar',
-        style: 'destructive',
-        onPress: () =>
-          run(async () => {
-            await deleteFile(currentTrip.id, file);
-            forgetLocal(file.path);
-            forgetLocal(file.thumbPath);
-            navigation.goBack();
-          }),
-      },
-    ]);
-  };
+  const onDelete = () =>
+    run(async () => {
+      try {
+        await deleteFile(currentTrip.id, file);
+      } finally {
+        setConfirmDelete(false);
+      }
+      forgetLocal(file.path);
+      forgetLocal(file.thumbPath);
+      navigation.goBack();
+    });
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
@@ -138,7 +136,7 @@ export default function VerArchivoScreen({ navigation, route }) {
                 <IconButton
                   icon="delete-outline"
                   disabled={busy}
-                  onPress={onDelete}
+                  onPress={() => setConfirmDelete(true)}
                   accessibilityLabel="Eliminar"
                 />
               ) : null}
@@ -146,6 +144,22 @@ export default function VerArchivoScreen({ navigation, route }) {
           </>
         )}
       </CollectionState>
+      {file ? (
+        <ConfirmDialog
+          visible={confirmDelete}
+          leading={<FileThumb file={file} size={48} />}
+          title={file.kind === 'album' ? '¿Eliminar esta foto?' : `¿Eliminar "${file.name}"?`}
+          message={
+            file.visibility === 'group'
+              ? 'Se borra para todo el grupo y de los celulares donde estaba guardada. No se puede deshacer.'
+              : 'Se borra de la app y de este celular. No se puede deshacer.'
+          }
+          confirmLabel="Eliminar"
+          busy={busy}
+          onConfirm={onDelete}
+          onDismiss={() => setConfirmDelete(false)}
+        />
+      ) : null}
     </View>
   );
 }

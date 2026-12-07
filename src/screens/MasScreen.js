@@ -1,29 +1,35 @@
 import React, { useMemo } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
-import { Divider, List, Text, useTheme } from 'react-native-paper';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Icon, Text, useTheme } from 'react-native-paper';
+import { LinearGradient } from 'expo-linear-gradient';
 
+import StatusBarScrim, { useScrim } from '../components/StatusBarScrim';
 import HubCard from '../components/HubCard';
+import { useLogout } from '../components/LogoutDialog';
 import MemberAvatar from '../components/MemberAvatar';
 import Panel from '../components/Panel';
 import ScreenHeader from '../components/ScreenHeader';
+import SettingsRow from '../components/SettingsRow';
+import TripIcon from '../components/TripIcon';
 import { bookingTypeById } from '../constants/bookingTypes';
 import { useAuth } from '../context/AuthContext';
-import { useConnection } from '../context/ConnectionContext';
 import { useTrip } from '../context/TripContext';
 import useBookings from '../hooks/useBookings';
 import useContacts from '../hooks/useContacts';
 import useFiles from '../hooks/useFiles';
-import { gutter, space } from '../theme/tokens';
+import { gutter, radius, space } from '../theme/tokens';
 import { splitBookings } from '../utils/bookings';
 import { documentsOf } from '../utils/files';
-import { dayKey, formatDayRelative } from '../utils/itinerary';
+import { dayKey } from '../utils/itinerary';
 
 // Pestaña Más: mi perfil, los papeles del viaje (reservas, documentos, contactos) y la app.
+
 export default function MasScreen({ navigation }) {
   const theme = useTheme();
-  const { user, displayName, logout } = useAuth();
+  const scrim = useScrim();
+  const { user, displayName } = useAuth();
   const { currentTrip, members } = useTrip();
-  const { hasPending, backups } = useConnection();
+  const [askLogout, logoutDialog] = useLogout();
   const bookings = useBookings(currentTrip.id);
   const contacts = useContacts(currentTrip.id);
   const files = useFiles(currentTrip.id, user.uid);
@@ -34,39 +40,55 @@ export default function MasScreen({ navigation }) {
   const docs = documentsOf(files.files);
   const me = members.find((m) => (m.uid || m.id) === user.uid);
 
-  const onLogout = () => {
-    const unsynced = hasPending || backups.length > 0;
-    Alert.alert(
-      'Cerrar sesión',
-      unsynced
-        ? 'Tenés cambios sin sincronizar. Quedan en este celular y se envían cuando vuelvas a entrar con tu cuenta.'
-        : '¿Querés cerrar tu sesión?',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Cerrar sesión', style: 'destructive', onPress: () => logout() },
-      ]
-    );
-  };
-
-  const chevron = (props) => <List.Icon {...props} icon="chevron-right" />;
+  const onHero = theme.colors.onHero;
 
   return (
-    <ScrollView style={{ backgroundColor: theme.colors.background }} contentContainerStyle={styles.content}>
+    <View style={{ flex: 1 }}>
+    <ScrollView onScroll={scrim.onScroll} scrollEventThrottle={16} style={{ backgroundColor: theme.colors.background }} contentContainerStyle={styles.content}>
       <ScreenHeader title="Más" onTripPress={() => navigation.navigate('Viajes')} />
       <View style={styles.body}>
         {/* Perfil */}
-        <Panel onPress={() => navigation.navigate('Perfil')} accessibilityLabel="Editar mi perfil">
-          <Panel.Content style={styles.profile}>
-            <MemberAvatar member={{ color: theme.colors.primary, ...me, displayName, photoURL: user.photoURL }} size={52} />
-            <View style={{ flex: 1 }}>
-              <Text variant="titleMedium">{displayName}</Text>
-              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }} numberOfLines={1}>
-                {user.email}
+        <Pressable
+          onPress={() => navigation.navigate('Perfil')}
+          accessibilityRole="button"
+          accessibilityLabel="Editar mi perfil"
+          style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}
+        >
+          <LinearGradient
+            colors={[theme.colors.heroStart, theme.colors.heroEnd]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.profile}
+          >
+            <View style={styles.profileTop}>
+              <View style={[styles.avatarRing, { borderColor: theme.colors.secondary }]}>
+                <MemberAvatar member={{ color: theme.colors.primary, ...me, displayName, photoURL: user.photoURL }} size={56} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text variant="titleLarge" style={{ color: onHero }} numberOfLines={1}>
+                  {displayName}
+                </Text>
+                <Text variant="bodySmall" style={{ color: onHero, opacity: 0.75 }} numberOfLines={1}>
+                  {user.email}
+                </Text>
+              </View>
+              <View style={styles.edit}>
+                <View style={[StyleSheet.absoluteFill, styles.glass, { backgroundColor: onHero }]} />
+                <Icon source="pencil-outline" size={18} color={onHero} />
+              </View>
+            </View>
+            <View style={styles.profileTrip}>
+              <View style={[StyleSheet.absoluteFill, styles.glass, { backgroundColor: onHero, borderRadius: radius.pill }]} />
+              <TripIcon trip={currentTrip} size={22} />
+              <Text variant="labelLarge" style={{ color: onHero }} numberOfLines={1}>
+                {currentTrip.name}
+              </Text>
+              <Text variant="labelMedium" style={{ color: onHero, opacity: 0.75 }}>
+                · {members.length === 1 ? '1 viajero' : `${members.length} viajeros`}
               </Text>
             </View>
-            <List.Icon icon="pencil-outline" color={theme.colors.onSurfaceVariant} />
-          </Panel.Content>
-        </Panel>
+          </LinearGradient>
+        </Pressable>
 
         {/* Del viaje */}
         <Text variant="titleMedium" style={styles.title}>
@@ -76,30 +98,27 @@ export default function MasScreen({ navigation }) {
           <HubCard
             wide
             icon={next ? bookingTypeById(next.type).icon : 'ticket-confirmation-outline'}
-            title="Reservas"
+            title={next ? 'Próxima reserva' : 'Reservas'}
             loading={bookings.loading}
-            value={next ? next.title : bookings.bookings.length ? 'Ya pasaron todas' : 'Cargá vuelos y alojamiento'}
-            detail={
-              next
-                ? `${formatDayRelative(next.day, now)}${next.time ? ` · ${next.time} hs` : ''}${next.code ? ` · ${next.code}` : ''}`
-                : `${bookings.bookings.length} en total`
-            }
+            value={next ? next.title : bookings.bookings.length ? 'Ya pasaron todas' : 'Sin reservas'}
             onPress={() => navigation.navigate('ListaReservas')}
           />
           <HubCard
             icon="file-document-outline"
             title="Documentos"
             loading={files.loading}
-            value={docs.length ? `${docs.length} ${docs.length === 1 ? 'archivo' : 'archivos'}` : 'Ninguno'}
-            detail={`${docs.filter((f) => f.visibility === 'private').length} solo tuyos`}
+            value={docs.length ? `${docs.length} ${docs.length === 1 ? 'archivo' : 'archivos'}` : 'Sin archivos'}
             onPress={() => navigation.navigate('Documentos')}
           />
           <HubCard
             icon="phone-outline"
             title="Contactos"
             loading={contacts.loading}
-            value={contacts.contacts.length ? String(contacts.contacts.length) : 'Ninguno'}
-            detail={contacts.contacts.length ? contacts.contacts.slice(0, 2).map((c) => c.name).join(', ') : 'Alojamiento, emergencias'}
+            value={
+              contacts.contacts.length
+                ? `${contacts.contacts.length} ${contacts.contacts.length === 1 ? 'cargado' : 'cargados'}`
+                : 'Sin contactos'
+            }
             onPress={() => navigation.navigate('Contactos')}
           />
         </View>
@@ -109,38 +128,48 @@ export default function MasScreen({ navigation }) {
           App
         </Text>
         <Panel>
-          <List.Item
+          <SettingsRow
+            icon="cog-outline"
             title="Ajustes"
-            description="Apariencia, avisos, sin conexión, código e integrantes"
-            descriptionNumberOfLines={2}
-            left={(props) => <List.Icon {...props} icon="cog-outline" />}
-            right={chevron}
+            description="Código, integrantes, apariencia y avisos"
+            chevron
             onPress={() => navigation.navigate('Ajustes')}
           />
-          <Divider />
-          <List.Item
+          <SettingsRow
+            icon="swap-horizontal"
             title="Cambiar de viaje"
-            left={(props) => <List.Icon {...props} icon="swap-horizontal" />}
-            right={chevron}
+            description="Ver todos tus viajes o crear uno"
+            chevron
             onPress={() => navigation.navigate('Viajes')}
           />
-          <Divider />
-          <List.Item
-            title="Cerrar sesión"
-            titleStyle={{ color: theme.colors.error }}
-            left={(props) => <List.Icon {...props} icon="logout" color={theme.colors.error} />}
-            onPress={onLogout}
-          />
+          <SettingsRow icon="logout" title="Cerrar sesión" danger last onPress={askLogout} />
         </Panel>
       </View>
     </ScrollView>
+      <StatusBarScrim covered={scrim.covered} hero={scrim.hero} />
+      {logoutDialog}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   content: { paddingBottom: space.xxl },
   body: { paddingHorizontal: gutter },
-  profile: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  profile: { borderRadius: radius.lg, padding: space.lg, gap: space.lg },
+  profileTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  avatarRing: { borderWidth: 2, borderRadius: 999, padding: 2 },
+  edit: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  glass: { opacity: 0.14, borderRadius: 19 },
+  profileTrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    alignSelf: 'flex-start',
+    paddingLeft: 4,
+    paddingRight: space.md,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+  },
   title: { marginTop: space.xl, marginBottom: space.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
 });

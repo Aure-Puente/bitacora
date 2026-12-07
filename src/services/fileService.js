@@ -1,5 +1,6 @@
 import { baseName, storagePaths } from '../utils/files';
 import { db } from './firebase';
+import { forgetLocal, getLocalUri } from './fileCache';
 import { prepareFile } from './imageService';
 import { collection, doc, serverTimestamp } from './sdk/firestore';
 import { removeObject, uploadLocalFile } from './sdk/storage';
@@ -50,6 +51,38 @@ export async function uploadFile(tripId, user, picked, { kind, visibility, name,
 // Lo único que se puede cambiar de un archivo ya subido.
 export function updateFile(tripId, id, { name, bookingId }) {
   return updateDoc(fileRef(tripId, id), { name: name.trim(), bookingId: bookingId || null });
+}
+
+// Cambia quién ve un documento propio ('group' | 'private'). La privacidad depende de la carpeta de
+// Storage, así que el archivo se copia a la otra carpeta, se actualizan los datos y se borra el original.
+// Devuelve las rutas nuevas { path, thumbPath }.
+export async function moveFile(tripId, file, visibility) {
+  ensureOnline('cambiar quién ve un archivo');
+  const next = storagePaths({
+    tripId,
+    visibility,
+    uid: file.ownerId,
+    fileId: file.id,
+    contentType: file.contentType,
+    withThumb: !!file.thumbPath,
+  });
+  const [uri, thumbUri] = await Promise.all([
+    getLocalUri(file.path),
+    file.thumbPath ? getLocalUri(file.thumbPath) : null,
+  ]);
+  try {
+    if (next.thumbPath) await uploadLocalFile(next.thumbPath, thumbUri, 'image/jpeg');
+    await uploadLocalFile(next.path, uri, file.contentType);
+    await updateDoc(fileRef(tripId, file.id), { visibility, path: next.path, thumbPath: next.thumbPath });
+  } catch (e) {
+    await Promise.all([removeObject(next.path), removeObject(next.thumbPath)]).catch(() => {});
+    throw e;
+  }
+  // El original ya no hace falta (si falla, queda un archivo suelto que nadie más ve).
+  await Promise.all([removeObject(file.path), removeObject(file.thumbPath)]).catch(() => {});
+  forgetLocal(file.path);
+  forgetLocal(file.thumbPath);
+  return next;
 }
 
 // Borra el archivo de Storage y sus datos (solo quien lo subió, lo controlan las reglas).

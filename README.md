@@ -105,7 +105,7 @@ src/
                             MasScreen (PerfilScreen, ListaReservasScreen, DocumentosScreen, ContactosScreen, AjustesScreen),
                             ResumenViajeScreen, AgregarActividadScreen, CrearVotacionScreen,
                             AgregarTareaScreen, AgregarReservaScreen,
-                            AgregarContactoScreen, SubirArchivoScreen, VerArchivoScreen, PerfilScreen
+                            SubirArchivoScreen, VerArchivoScreen, PerfilScreen
   components/               Countdown, InstallmentBar, PlanCard (cuotas), ExpenseRow, DateTimeField,
                             TimeField, SelectorChips, DraggableList, ActivityCard, PollCard, BookingCard,
                             FileRow, StorageImage, ZoomableImage, SourceDialog, AvatarPicker, MemberChip,
@@ -140,6 +140,7 @@ tests/                      pruebas de src/utils con node
 
 - **Splash:** splash nativo (ícono sobre fondo crema/azul noche) + `SplashScreen` en JS. Dura **2 segundos** como mínimo (`SPLASH_MS` en `App.js`) y espera a que Firebase restaure la sesión.
 - **Viajes:** cada viaje tiene nombre, ícono, color, moneda, salida y regreso. Se invita con un **código de 6 caracteres** (Más → Ajustes → Código de invitación).
+- **Salir del viaje:** desde el ⋮ de la tarjeta en Mis viajes o en Más → Ajustes. No se puede salir con saldo distinto de cero ni con cuotas pendientes (como deudor o como quien cobra). Al salir dejás de ver el viaje; lo que cargaste queda con tu nombre, tus documentos "solo yo" se borran y, si organizabas, la organización pasa al primero que queda. Se vuelve a entrar con el código. Si sos la última persona, se borra todo el viaje (datos, archivos y código). Necesita conexión. No existe "borrar para todos".
 - **Pestañas:** Inicio · Plan · Bitácora · Dinero · Más. Plan abre Itinerario, Votaciones, Equipaje y Tareas; Bitácora abre el Diario de viaje y el Álbum; Dinero abre Gastos, Saldos, Cuotas y Gráficos; Más tiene tu perfil, Reservas, Documentos, Contactos, Ajustes, Cambiar de viaje y Cerrar sesión. En el código, `plans` y `planService` son los planes de **cuotas**; la pestaña Plan usa `activities`, `polls`, `checklistItems` y `tasks`.
 - **Inicio:** cuenta regresiva hasta el vuelo; durante el viaje muestra "Día X de Y"; después, un aviso para saldar cuentas. También la próxima actividad y el resumen de tareas.
 - **Itinerario:** un día por chip, de la salida al regreso. Las actividades se reordenan arrastrando la manija; las nuevas con hora se ubican solas. **Ideas** es la lista de deseos (actividades sin día) y "Asignar día" las pasa al itinerario. Si cambian las fechas del viaje, lo que quede afuera aparece en "Fuera de las fechas".
@@ -176,7 +177,7 @@ tests/                      pruebas de src/utils con node
 - **Conflictos:** gana la última escritura que llega al servidor.
 - **Gastos:** además de la cola, cada gasto se copia en el celular hasta que el servidor lo confirma (`expenseBackupService`). Al volver la señal se revisa y, si falta, se vuelve a guardar con el mismo id, así que no se duplica. Si el servidor lo rechaza, aparece en Gastos para reintentar o descartar. No protege si se desinstala la app o se borran sus datos antes de sincronizar.
 - **Archivos:** los documentos y adjuntos de reservas se descargan solos (se apaga en Más → Ajustes); las fotos del álbum y los tickets, a mano. Se borran al cerrar sesión.
-- **Necesitan conexión:** subir o borrar archivos, cambiar el perfil, crear un viaje y unirse a uno.
+- **Necesitan conexión:** subir o borrar archivos, cambiar el perfil, crear un viaje, unirse a uno y salir de uno.
 
 ## Modelo de datos (Firestore)
 
@@ -186,7 +187,8 @@ tripCodes/{CÓDIGO}                 { tripId, ownerId }  (solo lectura exacta, n
 trips/{tripId}                     { name, destination, icon, theme{primary,accent}, currency,
                                      departureAt, returnAt, ownerId, memberIds[], code,
                                      departureBookingId?, albumUrl?, budget? }
-  members/{uid}                    { displayName, email, color, photoURL, pushTokens[] }
+  members/{uid}                    { displayName, email, color, photoURL, pushTokens[], leftAt? }
+                                     (leftAt = salió del viaje; la ficha queda para mostrar su nombre)
   expenses/{id}                    { description, amount, paidBy, splitBetween[], category, date,
                                      receiptId | null, writeId,
                                      splitMode: 'equal' | 'percent' | 'exact', splitInput{uid}, shares{uid: centavos},

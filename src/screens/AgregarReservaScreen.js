@@ -1,25 +1,32 @@
 import React, { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
-import { Button, Chip, Divider, HelperText, Switch, Text, TextInput, useTheme } from 'react-native-paper';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Button, Icon, Switch, Text, TextInput, useTheme } from 'react-native-paper';
+import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 
+import BookingBubble from '../components/BookingBubble';
 import CollectionState from '../components/CollectionState';
+import ConfirmDialog from '../components/ConfirmDialog';
 import DateTimeField from '../components/DateTimeField';
 import EmptyState from '../components/EmptyState';
 import FileRow from '../components/FileRow';
+import FormSection from '../components/FormSection';
+import Panel from '../components/Panel';
+import Pick, { PickRow } from '../components/Pick';
 import ScreenContainer from '../components/ScreenContainer';
+import SettingsRow from '../components/SettingsRow';
 import TimeField from '../components/TimeField';
-import { BOOKING_TYPES } from '../constants/bookingTypes';
+import { BOOKING_TYPES, bookingTypeById } from '../constants/bookingTypes';
 import { useAuth } from '../context/AuthContext';
 import { useTrip } from '../context/TripContext';
 import useBookings from '../hooks/useBookings';
 import useFiles from '../hooks/useFiles';
 import { deleteBooking, saveBooking } from '../services/bookingService';
+import { radius, space } from '../theme/tokens';
 import { bookingDate } from '../utils/bookings';
 import { toDate } from '../utils/dates';
 import { filesOfBooking } from '../utils/files';
 import { friendlyError } from '../utils/firebaseErrors';
 import { dayKey, dayKeyToDate, normalizeUrl } from '../utils/itinerary';
-import Panel from '../components/Panel';
 
 const EMPTY_FLIGHT = { airline: '', number: '', terminal: '', gate: '' };
 
@@ -67,11 +74,14 @@ function BookingForm({ navigation, existing }) {
   const [isDeparture, setIsDeparture] = useState(wasDeparture);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const { files } = useFiles(currentTrip.id, user.uid);
   const attachments = existing ? filesOfBooking(files, existing.id) : [];
 
   const isFlight = type === 'vuelo';
+  const typeInfo = bookingTypeById(type);
   const setFlightField = (field) => (text) => setFlight((f) => ({ ...f, [field]: text }));
 
   const onSave = async () => {
@@ -114,219 +124,286 @@ function BookingForm({ navigation, existing }) {
     }
   };
 
-  const onDelete = () => {
-    Alert.alert('Eliminar reserva', `¿Seguro que querés eliminar "${existing.title}"?`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Eliminar',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteBooking(currentTrip.id, existing.id, wasDeparture);
-            navigation.goBack();
-          } catch (e) {
-            Alert.alert('Ups', friendlyError(e));
-          }
-        },
-      },
-    ]);
+  const onDelete = async () => {
+    setDeleting(true);
+    try {
+      await deleteBooking(currentTrip.id, existing.id, wasDeparture);
+      setConfirmDelete(false);
+      navigation.goBack();
+    } catch (e) {
+      setDeleting(false);
+      setConfirmDelete(false);
+      Alert.alert('Ups', friendlyError(e));
+    }
   };
+
+  const outline = { borderRadius: radius.md };
 
   return (
     <ScreenContainer
       footer={
-        <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} contentStyle={{ height: 52 }}>
-          {existing ? 'Guardar cambios' : 'Guardar reserva'}
-        </Button>
+        <View style={{ gap: space.md }}>
+          {error ? (
+            <Animated.View
+              key={error}
+              entering={FadeInDown.duration(220)}
+              exiting={FadeOut.duration(150)}
+              accessibilityLiveRegion="polite"
+              style={[styles.errorCard, { backgroundColor: theme.colors.errorContainer }]}
+            >
+              <Icon source="alert-circle-outline" size={20} color={theme.colors.onErrorContainer} />
+              <Text variant="bodyMedium" style={{ flex: 1, color: theme.colors.onErrorContainer }}>
+                {error}
+              </Text>
+            </Animated.View>
+          ) : null}
+          <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} contentStyle={{ height: 52 }}>
+            {existing ? 'Guardar cambios' : 'Guardar reserva'}
+          </Button>
+        </View>
       }
     >
-      <View style={styles.wrapRow}>
-        {BOOKING_TYPES.map((t) => (
-          <Chip key={t.id} icon={t.icon} selected={type === t.id} showSelectedOverlay onPress={() => setType(t.id)}>
-            {t.label}
-          </Chip>
-        ))}
-      </View>
+      {/* Qué es */}
+      <FormSection icon={typeInfo.icon} title="Qué es" style={styles.first}>
+        <PickRow edge={space.lg}>
+          {BOOKING_TYPES.map((t) => (
+            <Pick key={t.id} icon={t.icon} label={t.label} selected={type === t.id} onPress={() => setType(t.id)} />
+          ))}
+        </PickRow>
+        <TextInput
+          label="Título"
+          mode="outlined"
+          value={title}
+          onChangeText={(t) => {
+            setTitle(t);
+            if (error) setError('');
+          }}
+          placeholder={isFlight ? 'Ej: Vuelo de ida' : 'Ej: Hotel Aconcagua'}
+          maxLength={120}
+          error={!!error && !title.trim()}
+          outlineStyle={outline}
+        />
+        <TextInput
+          label="Código de reserva (opcional)"
+          mode="outlined"
+          value={code}
+          onChangeText={setCode}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          maxLength={60}
+          left={<TextInput.Icon icon="ticket-confirmation-outline" />}
+          outlineStyle={outline}
+        />
+      </FormSection>
 
-      <TextInput
-        label="Título"
-        mode="outlined"
-        value={title}
-        onChangeText={setTitle}
-        placeholder={isFlight ? 'Ej: Vuelo de ida' : 'Ej: Hotel Aconcagua'}
-        maxLength={120}
-        style={styles.input}
-      />
-      <TextInput
-        label="Código de reserva (opcional)"
-        mode="outlined"
-        value={code}
-        onChangeText={setCode}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        maxLength={60}
-        style={styles.input}
-      />
-
-      <DateTimeField
-        label="Fecha"
-        mode="date"
-        value={dayKeyToDate(day)}
-        onChange={(date) => setDay(dayKey(date))}
-      />
-      <TimeField label="Hora local (opcional)" value={time} onChange={setTime} />
-
-      {isFlight ? (
-        <View style={styles.switchRow}>
-          <View style={{ flex: 1 }}>
-            <Text variant="titleSmall">Es el vuelo de salida</Text>
-            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-              La cuenta regresiva de Inicio usa su fecha y hora.
-            </Text>
-          </View>
-          <Switch value={isDeparture} onValueChange={setIsDeparture} accessibilityLabel="Es el vuelo de salida" />
+      {/* Cuándo */}
+      <FormSection icon="calendar-clock" title="Cuándo">
+        <View style={styles.fields}>
+          <DateTimeField label="Fecha" mode="date" value={dayKeyToDate(day)} onChange={(date) => setDay(dayKey(date))} />
+          <TimeField label="Hora local (opcional)" value={time} onChange={setTime} />
         </View>
-      ) : null}
+        {isFlight ? (
+          <Pressable
+            onPress={() => setIsDeparture((v) => !v)}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: isDeparture }}
+            accessibilityLabel="Es el vuelo de salida"
+            style={[
+              styles.departure,
+              { backgroundColor: isDeparture ? theme.colors.primaryContainer : theme.colors.surfaceVariant },
+            ]}
+          >
+            <View style={[styles.bubble, { backgroundColor: isDeparture ? theme.colors.primary : theme.colors.surface }]}>
+              <Icon source="timer-sand" size={20} color={isDeparture ? theme.colors.onPrimary : theme.colors.onSurfaceVariant} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text variant="titleSmall" style={{ color: isDeparture ? theme.colors.onPrimaryContainer : theme.colors.onSurface }}>
+                Es el vuelo de salida
+              </Text>
+              <Text variant="bodySmall" style={{ color: isDeparture ? theme.colors.onPrimaryContainer : theme.colors.onSurfaceVariant }}>
+                La cuenta regresiva de Inicio usa su fecha y hora.
+              </Text>
+            </View>
+            <Switch value={isDeparture} onValueChange={setIsDeparture} />
+          </Pressable>
+        ) : null}
+      </FormSection>
 
+      {/* Datos del vuelo */}
       {isFlight ? (
-        <>
-          <Text variant="titleSmall" style={styles.label}>
-            Datos del vuelo (opcional)
-          </Text>
+        <FormSection
+          icon="airplane-takeoff"
+          title="Datos del vuelo"
+          right={
+            <Text variant="labelMedium" style={{ color: theme.colors.outline }}>
+              Opcional
+            </Text>
+          }
+        >
           <TextInput
             label="Aerolínea"
             mode="outlined"
             value={flight.airline}
             onChangeText={setFlightField('airline')}
+            placeholder="Ej: Aerolíneas Argentinas"
             maxLength={60}
-            style={styles.input}
+            outlineStyle={outline}
           />
           <View style={styles.row}>
-            <TextInput
-              label="Vuelo"
-              mode="outlined"
-              value={flight.number}
-              onChangeText={setFlightField('number')}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              maxLength={12}
-              style={styles.third}
-            />
-            <TextInput
-              label="Terminal"
-              mode="outlined"
-              value={flight.terminal}
-              onChangeText={setFlightField('terminal')}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              maxLength={12}
-              style={styles.third}
-            />
-            <TextInput
-              label="Puerta"
-              mode="outlined"
-              value={flight.gate}
-              onChangeText={setFlightField('gate')}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              maxLength={12}
-              style={styles.third}
-            />
+            {[
+              ['number', 'Vuelo', 'AR1234'],
+              ['terminal', 'Terminal', 'A'],
+              ['gate', 'Puerta', '12'],
+            ].map(([field, label, hint]) => (
+              <TextInput
+                key={field}
+                label={label}
+                placeholder={hint}
+                mode="outlined"
+                value={flight[field]}
+                onChangeText={setFlightField(field)}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                maxLength={12}
+                style={styles.third}
+                outlineStyle={outline}
+              />
+            ))}
           </View>
-        </>
+        </FormSection>
       ) : null}
 
-      <TextInput
-        label={isFlight ? 'Aeropuerto o dirección (opcional)' : 'Dirección (opcional)'}
-        mode="outlined"
-        value={address}
-        onChangeText={setAddress}
-        placeholder={isFlight ? 'Ej: Aeroparque Jorge Newbery' : 'Ej: San Lorenzo 545, Mendoza'}
-        maxLength={200}
-        style={styles.input}
-      />
-      <TextInput
-        label="Link de Maps (opcional)"
-        mode="outlined"
-        value={mapsUrl}
-        onChangeText={setMapsUrl}
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="url"
-        maxLength={1000}
-      />
-      <HelperText type="info" visible>
-        Si no ponés un link, Maps busca por la dirección.
-      </HelperText>
-      <TextInput
-        label="Notas (opcional)"
-        mode="outlined"
-        value={notes}
-        onChangeText={setNotes}
-        multiline
-        numberOfLines={4}
-        maxLength={2000}
-        style={styles.input}
-      />
-
-      {existing ? (
-        <>
-          <Text variant="titleSmall" style={styles.label}>
-            Adjuntos
+      {/* Dónde */}
+      <FormSection
+        icon="map-marker-outline"
+        title="Dónde"
+        right={
+          <Text variant="labelMedium" style={{ color: theme.colors.outline }}>
+            Opcional
           </Text>
-          {attachments.length ? (
-            <Panel style={styles.input}>
-              {attachments.map((f, i) => (
-                <View key={f.id}>
-                  {i > 0 ? <Divider /> : null}
-                  <FileRow file={f} navigation={navigation} />
-                </View>
-              ))}
-            </Panel>
-          ) : null}
-          <Button
+        }
+      >
+        <TextInput
+          label={isFlight ? 'Aeropuerto o dirección' : 'Dirección'}
+          mode="outlined"
+          value={address}
+          onChangeText={setAddress}
+          placeholder={isFlight ? 'Ej: Aeroparque Jorge Newbery' : 'Ej: San Lorenzo 545, Mendoza'}
+          maxLength={200}
+          outlineStyle={outline}
+        />
+        <View>
+          <TextInput
+            label="Link de Maps"
             mode="outlined"
-            icon="paperclip"
-            onPress={() => navigation.navigate('SubirArchivo', { bookingId: existing.id })}
-            style={styles.attach}
-          >
-            Adjuntar foto o PDF
-          </Button>
-        </>
-      ) : (
-        <HelperText type="info" visible>
-          Después de guardarla vas a poder adjuntarle fotos y PDF.
-        </HelperText>
-      )}
+            value={mapsUrl}
+            onChangeText={setMapsUrl}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            maxLength={1000}
+            left={<TextInput.Icon icon="link-variant" />}
+            outlineStyle={outline}
+          />
+          <Text variant="bodySmall" style={[styles.helper, { color: theme.colors.onSurfaceVariant }]}>
+            Si no ponés un link, Maps busca por la dirección.
+          </Text>
+        </View>
+      </FormSection>
 
-      {error ? (
-        <HelperText type="error" visible>
-          {error}
-        </HelperText>
+      {/* Notas */}
+      <FormSection
+        icon="note-text-outline"
+        title="Notas"
+        right={
+          <Text variant="labelMedium" style={{ color: theme.colors.outline }}>
+            Opcional
+          </Text>
+        }
+      >
+        <TextInput
+          label="Notas"
+          mode="outlined"
+          value={notes}
+          onChangeText={setNotes}
+          placeholder="Ej: el check-in es desde las 14 hs"
+          multiline
+          numberOfLines={4}
+          maxLength={2000}
+          outlineStyle={outline}
+        />
+      </FormSection>
+
+      {/* Adjuntos */}
+      <FormSection icon="paperclip" title="Adjuntos">
+        {existing ? (
+          <>
+            {attachments.map((f) => (
+              <FileRow key={f.id} file={f} navigation={navigation} />
+            ))}
+            <Button
+              mode="contained-tonal"
+              icon="paperclip"
+              onPress={() => navigation.navigate('SubirArchivo', { bookingId: existing.id })}
+              contentStyle={{ height: 44 }}
+            >
+              Adjuntar foto o PDF
+            </Button>
+          </>
+        ) : (
+          <View style={[styles.note, { backgroundColor: theme.colors.surfaceVariant }]}>
+            <Icon source="information-outline" size={18} color={theme.colors.onSurfaceVariant} />
+            <Text variant="bodySmall" style={{ flex: 1, color: theme.colors.onSurfaceVariant }}>
+              Después de guardarla vas a poder adjuntarle el voucher, pasajes o fotos.
+            </Text>
+          </View>
+        )}
+      </FormSection>
+
+      {existing ? (
+        <Panel style={{ marginTop: space.xl }}>
+          <SettingsRow
+            icon="delete-outline"
+            title="Eliminar reserva"
+            description={wasDeparture ? 'Se borra para todos; la cuenta regresiva deja de seguir este vuelo' : 'Se borra para todos'}
+            danger
+            last
+            onPress={saving ? undefined : () => setConfirmDelete(true)}
+          />
+        </Panel>
       ) : null}
 
       {existing ? (
-        <Button
-          mode="text"
-          textColor={theme.colors.error}
-          icon="delete-outline"
-          onPress={onDelete}
-          disabled={saving}
-          style={{ marginTop: 8 }}
-        >
-          Eliminar reserva
-        </Button>
+        <ConfirmDialog
+          visible={confirmDelete}
+          leading={<BookingBubble type={existing.type} />}
+          title="¿Eliminar la reserva?"
+          message={`"${existing.title}" se borra para todo el grupo.`}
+          confirmLabel="Eliminar"
+          busy={deleting}
+          onConfirm={onDelete}
+          onDismiss={() => setConfirmDelete(false)}
+        />
       ) : null}
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
-  attach: { alignSelf: 'flex-start', marginBottom: 8 },
-  input: { marginBottom: 12 },
-  label: { marginTop: 16, marginBottom: 8 },
-  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
-  row: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  first: { marginTop: space.sm },
+  fields: { marginBottom: -12 },
+  departure: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.md, padding: space.md },
+  bubble: { width: 40, height: 40, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', gap: space.sm },
   third: { flex: 1, minWidth: 0 },
+  helper: { marginTop: 6, marginLeft: space.xs },
+  note: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderRadius: radius.md, padding: space.md },
+  errorCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingVertical: space.md,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.md,
+  },
 });

@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Text, useTheme } from 'react-native-paper';
 
+import StatusBarScrim, { useScrim } from '../components/StatusBarScrim';
 import HubCard from '../components/HubCard';
 import MemberAvatar from '../components/MemberAvatar';
 import ScreenHeader from '../components/ScreenHeader';
@@ -19,6 +20,7 @@ import { entryTime, sortEntries } from '../utils/journal';
 // Pestaña Bitácora: el diario de viaje (lo principal) y el álbum de fotos del grupo.
 export default function BitacoraScreen({ navigation }) {
   const theme = useTheme();
+  const scrim = useScrim();
   const { user } = useAuth();
   const { currentTrip, membersById } = useTrip();
   const journal = useJournal(currentTrip.id);
@@ -34,7 +36,8 @@ export default function BitacoraScreen({ navigation }) {
   const photos = albumOf(files.files);
 
   return (
-    <ScrollView style={{ backgroundColor: theme.colors.background }} contentContainerStyle={styles.content}>
+    <View style={{ flex: 1 }}>
+    <ScrollView onScroll={scrim.onScroll} scrollEventThrottle={16} style={{ backgroundColor: theme.colors.background }} contentContainerStyle={styles.content}>
       <ScreenHeader title="Bitácora" subtitle="Lo que vamos viviendo, día por día" onTripPress={() => navigation.navigate('Viajes')} />
       <View style={styles.grid}>
         <HubCard
@@ -100,6 +103,8 @@ export default function BitacoraScreen({ navigation }) {
         </HubCard>
       </View>
     </ScrollView>
+      <StatusBarScrim covered={scrim.covered} hero={scrim.hero} />
+    </View>
   );
 }
 

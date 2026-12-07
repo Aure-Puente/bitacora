@@ -33,15 +33,18 @@ export function splitBookings(bookings, today) {
 }
 
 // "Aerolíneas Argentinas AR1234 · Terminal A · Puerta 12"
-export function flightSummary(flight) {
-  if (!flight) return '';
+// Datos del vuelo en partes, para mostrarlos como etiquetas: ['AR 1234', 'Terminal A', 'Puerta 12'].
+export function flightChips(flight) {
+  if (!flight) return [];
   return [
     [flight.airline, flight.number].filter(Boolean).join(' '),
     flight.terminal ? `Terminal ${flight.terminal}` : '',
     flight.gate ? `Puerta ${flight.gate}` : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  ].filter(Boolean);
+}
+
+export function flightSummary(flight) {
+  return flightChips(flight).join(' · ');
 }
 
 // Fecha y hora del vuelo como Date, para la cuenta regresiva.

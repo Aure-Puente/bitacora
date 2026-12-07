@@ -10,12 +10,14 @@ export const isDownloaded = (index, file) => pathsOf(file).every((p) => !!index[
 export const isAutomatic = (file) => file.kind === 'documento';
 
 // Qué bajar y qué borrar. `synced` = la lista de archivos vino del servidor: sin eso no se borra nada.
-export function planDownloads({ files, index, tripId, auto, synced }) {
-  const download = auto ? files.filter((f) => isAutomatic(f) && !isDownloaded(index, f)) : [];
-  const alive = new Set(files.map((f) => f.id));
-  const remove = synced
-    ? Object.keys(index).filter((p) => index[p].tripId === tripId && !alive.has(index[p].fileId))
+// `skip` = ids que se sacaron del celular a mano: no se vuelven a bajar solos.
+export function planDownloads({ files, index, tripId, auto, synced, skip = [] }) {
+  const download = auto
+    ? files.filter((f) => isAutomatic(f) && !isDownloaded(index, f) && !skip.includes(f.id))
     : [];
+  // Vigentes: las rutas actuales de cada archivo (si se movió de carpeta, la ruta vieja ya no sirve).
+  const alive = new Set(files.flatMap(pathsOf));
+  const remove = synced ? Object.keys(index).filter((p) => index[p].tripId === tripId && !alive.has(p)) : [];
   return { download, remove };
 }
 

@@ -4,6 +4,7 @@ import { Divider, Icon, IconButton, ProgressBar, Text, useTheme } from 'react-na
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import StatusBarScrim, { useScrim } from '../components/StatusBarScrim';
 import ActivityCard from '../components/ActivityCard';
 import Countdown from '../components/Countdown';
 import ExpenseRow from '../components/ExpenseRow';
@@ -58,6 +59,7 @@ function Panel({ children, onPress, style }) {
 
 export default function InicioScreen({ navigation }) {
   const theme = useTheme();
+  const scrim = useScrim({ hero: true });
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { currentTrip, expenses, totalCents, balances, currency, members, expensesLoading } = useTrip();
@@ -94,9 +96,11 @@ export default function InicioScreen({ navigation }) {
   ];
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.colors.background }} contentContainerStyle={{ paddingBottom: space.xxl }}>
+    <View style={{ flex: 1 }}>
+    <ScrollView onScroll={scrim.onScroll} scrollEventThrottle={16} style={{ flex: 1, backgroundColor: theme.colors.background }} contentContainerStyle={{ paddingBottom: space.xxl }}>
       {/* Portada: siempre con los colores de Bitácora; el viaje se marca con su ícono y una línea de su color. */}
       <LinearGradient
+        onLayout={scrim.onHeroLayout}
         colors={[theme.colors.heroStart, theme.colors.heroEnd]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
@@ -291,6 +295,8 @@ export default function InicioScreen({ navigation }) {
         </Section>
       </View>
     </ScrollView>
+      <StatusBarScrim covered={scrim.covered} hero={scrim.hero} />
+    </View>
   );
 }
 

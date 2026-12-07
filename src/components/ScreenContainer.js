@@ -13,6 +13,7 @@ export default function ScreenContainer({
   refreshControl,
   header,
   footer,
+  scrollRef,
 }) {
   const theme = useTheme();
   const headerHeight = useContext(HeaderHeightContext) || 0;
@@ -26,6 +27,7 @@ export default function ScreenContainer({
   return (
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={headerHeight} style={[background, style]}>
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[
           { padding: 16, paddingBottom: footer ? 32 : 96 },
           header ? { paddingTop: 0 } : null,

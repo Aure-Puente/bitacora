@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { bookingDate, bookingMapsLink, flightSummary, phoneLink, splitBookings } from '../src/utils/bookings.js';
+import { bookingDate, bookingMapsLink, flightChips, flightSummary, phoneLink, splitBookings } from '../src/utils/bookings.js';
 import { itemsOfList, missingFromTemplate, normalizeText, progressOf } from '../src/utils/checklist.js';
 import {
   albumOf,
@@ -18,6 +18,7 @@ import {
 import {
   dayKey,
   formatDayRelative,
+  dayDistance,
   formatDayShort,
   groupActivities,
   insertOrder,
@@ -65,6 +66,12 @@ test('fechas como texto', () => {
   assert.equal(formatDayRelative('2027-02-28', now), 'Hoy');
   assert.equal(formatDayRelative('2027-03-01', now), 'Mañana');
   assert.equal(formatDayRelative('2027-03-02', now), 'Martes 2/3');
+  assert.equal(dayDistance('2027-02-28', now), '');
+  assert.equal(dayDistance('2027-03-01', now), '');
+  assert.equal(dayDistance('2027-03-02', now), 'pasado mañana');
+  assert.equal(dayDistance('2027-04-27', now), 'en 58 días');
+  assert.equal(dayDistance('2027-02-27', now), 'ayer');
+  assert.equal(dayDistance('2027-02-25', now), 'hace 3 días');
 });
 
 test('agrupa en ideas, días y fuera de las fechas', () => {
@@ -216,6 +223,8 @@ test('datos del vuelo y Maps de una reserva', () => {
     'Aerolíneas AR1234 · Terminal A · Puerta 12'
   );
   assert.equal(flightSummary({ airline: '', number: 'AR1', terminal: '', gate: '' }), 'AR1');
+  assert.deepEqual(flightChips({ airline: 'Aerolíneas', number: 'AR1234', terminal: '', gate: '12' }), ['Aerolíneas AR1234', 'Puerta 12']);
+  assert.deepEqual(flightChips(null), []);
   assert.equal(flightSummary(null), '');
   assert.equal(bookingMapsLink({ address: '', mapsUrl: '' }), null);
   assert.equal(
@@ -403,6 +412,8 @@ test('descargas: qué bajar y qué borrar', () => {
   let plan = planDownloads({ ...base, files: [doc, pdf, photo, ticket], index: {} });
   assert.deepEqual(ids(plan.download), ['d', 'f']);
   assert.deepEqual(planDownloads({ ...base, auto: false, files: [doc], index: {} }).download, []);
+  // Lo que se sacó a mano no se vuelve a bajar solo
+  assert.deepEqual(ids(planDownloads({ ...base, files: [doc, pdf], index: {}, skip: ['d'] }).download), ['f']);
 
   let index = addToIndex({}, doc, 't1');
   assert.equal(isDownloaded(index, doc), true);
@@ -416,4 +427,7 @@ test('descargas: qué bajar y qué borrar', () => {
   // Si la lista no vino del servidor, no se borra nada
   assert.deepEqual(planDownloads({ ...base, synced: false, files: [], index }).remove, []);
   assert.equal(isDownloaded(removeFromIndex(index, ['p/d.jpg']), doc), false);
+  // Si el archivo se movió de carpeta, la copia de la ruta vieja se limpia
+  const moved = { ...pdf, path: 'q/f.pdf' };
+  assert.deepEqual(planDownloads({ ...base, files: [doc, moved], index }).remove, ['p/f.pdf']);
 });
