@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { bookingDate, bookingMapsLink, flightChips, flightSummary, phoneLink, splitBookings } from '../src/utils/bookings.js';
-import { itemsOfList, missingFromTemplate, normalizeText, progressOf } from '../src/utils/checklist.js';
+import { itemsOfList, normalizeText, progressOf } from '../src/utils/checklist.js';
 import {
   albumOf,
   baseName,
@@ -12,6 +12,7 @@ import {
   exportName,
   filesOfBooking,
   formatSize,
+  groupByDay,
   mergeFiles,
   storagePaths,
 } from '../src/utils/files.js';
@@ -39,7 +40,7 @@ import { confirmEntry, decideEntry, dropEntry, failEntry, failedOf, putEntry } f
 import { cleanOptions, tallyPoll } from '../src/utils/polls.js';
 import { dragTargetIndex, moveItem } from '../src/utils/reorder.js';
 import { computeBalances, simplifyDebts, splitCents } from '../src/utils/settle.js';
-import { sortTasks, taskSummary } from '../src/utils/tasks.js';
+import { assigneeLabel, assigneesOf, sortTasks, taskSummary } from '../src/utils/tasks.js';
 import { createWriteTracker } from '../src/utils/writeTracker.js';
 
 const ids = (list) => list.map((x) => x.id);
@@ -187,7 +188,6 @@ test('equipaje: listas, progreso y plantillas sin repetir', () => {
   assert.deepEqual(progressOf(items), { done: 2, total: 3, ratio: 2 / 3 });
   assert.deepEqual(progressOf([]), { done: 0, total: 0, ratio: 0 });
   assert.equal(normalizeText('  Batería   EXTERNA '), 'bateria externa');
-  assert.deepEqual(missingFromTemplate(['Malla', 'Ojotas', 'ojotas'], itemsOfList(items, 'u1')), ['Ojotas']);
 });
 
 test('tareas: pendientes primero y resumen', () => {
@@ -195,9 +195,20 @@ test('tareas: pendientes primero y resumen', () => {
     { id: 'a', done: true, assigneeId: 'u1', t: 1 },
     { id: 'b', done: false, assigneeId: 'u1', t: 3 },
     { id: 'c', done: false, assigneeId: null, t: 2 },
+    { id: 'd', done: false, assigneeIds: ['u2', 'u1'], t: 4 },
   ];
-  assert.deepEqual(ids(sortTasks(tasks, (x) => x.t)), ['c', 'b', 'a']);
-  assert.deepEqual(taskSummary(tasks, 'u1'), { total: 3, done: 1, pending: 2, mine: 1 });
+  assert.deepEqual(ids(sortTasks(tasks, (x) => x.t)), ['c', 'b', 'd', 'a']);
+  assert.deepEqual(taskSummary(tasks, 'u1'), { total: 4, done: 1, pending: 3, mine: 2 });
+  // Responsables: las viejas tienen uno solo, las nuevas una lista
+  assert.deepEqual(assigneesOf(tasks[0]), ['u1']);
+  assert.deepEqual(assigneesOf(tasks[2]), []);
+  assert.deepEqual(assigneesOf(tasks[3]), ['u2', 'u1']);
+  const nameOf = (id) => ({ u2: 'Jorge', u3: 'Lucas', u4: 'Marcelo' })[id];
+  assert.equal(assigneeLabel([], 'u1', nameOf), 'Sin responsable');
+  assert.equal(assigneeLabel(['u1'], 'u1', nameOf), 'Vos');
+  assert.equal(assigneeLabel(['u2', 'u1'], 'u1', nameOf, 4), 'Vos y Jorge');
+  assert.equal(assigneeLabel(['u2', 'u3', 'u4'], 'u1', nameOf, 4), 'Jorge, Lucas y Marcelo');
+  assert.equal(assigneeLabel(['u1', 'u2', 'u3', 'u4'], 'u1', nameOf, 4), 'Todos');
 });
 
 // --- Reservas y contactos -----------------------------------------------------
@@ -430,4 +441,40 @@ test('descargas: qué bajar y qué borrar', () => {
   // Si el archivo se movió de carpeta, la copia de la ruta vieja se limpia
   const moved = { ...pdf, path: 'q/f.pdf' };
   assert.deepEqual(planDownloads({ ...base, files: [doc, moved], index }).remove, ['p/f.pdf']);
+});
+
+test('álbum: fotos agrupadas por día, en el orden recibido', () => {
+  const photos = [{ id: 'a', d: '2027-02-04' }, { id: 'b', d: null }, { id: 'c', d: '2027-02-04' }, { id: 'd', d: '2027-02-03' }];
+  const groups = groupByDay(photos, (p) => p.d, '2027-02-04');
+  assert.deepEqual(groups.map((g) => [g.day, g.photos.map((p) => p.id)]), [
+    ['2027-02-04', ['a', 'b', 'c']],
+    ['2027-02-03', ['d']],
+  ]);
+  assert.deepEqual(groupByDay([], (p) => p.d, 'x'), []);
+});
+
+test('álbum y documentos: las fotos del diario quedan aparte', () => {
+  const files = [
+    { id: 'a', kind: 'album' },
+    { id: 'b', kind: 'album' }, // vieja del diario
+    { id: 'c', kind: 'diario' },
+    { id: 'd', kind: 'documento' },
+    { id: 'e', kind: 'ticket' },
+  ];
+  assert.deepEqual(albumOf(files, new Set(['b'])).map((f) => f.id), ['a']);
+  assert.deepEqual(albumOf(files).map((f) => f.id), ['a', 'b']);
+  assert.deepEqual(documentsOf(files).map((f) => f.id), ['d', 'e']);
+});
+
+import { isTransport, tripTransport } from '../src/utils/transport.js';
+
+test('tripTransport: elegido, vuelo de Reservas o neutro', () => {
+  assert.equal(tripTransport({ transport: 'colectivo' }).icon, 'bus');
+  assert.equal(tripTransport({ transport: 'colectivo', departureBookingId: 'b1' }).id, 'colectivo');
+  assert.equal(tripTransport({ departureBookingId: 'b1' }).id, 'avion');
+  assert.equal(tripTransport({}).countdown, 'Faltan para salir');
+  assert.equal(tripTransport({ transport: 'cohete' }).id, null);
+  assert.equal(tripTransport(null).id, null);
+  assert.ok(isTransport('tren'));
+  assert.ok(!isTransport(null));
 });

@@ -1,23 +1,51 @@
 import React, { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
-import { Button, Chip, Divider, IconButton, Text, useTheme } from 'react-native-paper';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Icon, ProgressBar, Text, useTheme } from 'react-native-paper';
 
 import usePlanPayments from '../hooks/usePlanPayments';
 import { useTrip } from '../context/TripContext';
 import { sendPush } from '../services/notificationService';
 import { addPayment, confirmPayment, deletePlan, removePayment, setReminderDay } from '../services/planService';
-import { heading } from '../theme/fonts';
+import { radius, space } from '../theme/tokens';
 import { friendlyError } from '../utils/firebaseErrors';
 import { installmentAmounts, remainingCents } from '../utils/installments';
 import { formatCents, formatMoney } from '../utils/money';
 import { DEFAULT_REMINDER_DAY, paymentConfirmedMessages, paymentReportedMessages } from '../utils/notifications';
 import { toCents } from '../utils/settle';
+import ConfirmDialog from './ConfirmDialog';
 import InstallmentBar from './InstallmentBar';
 import MemberAvatar from './MemberAvatar';
+import { shortName } from './MemberTile';
 import OptionsDialog from './OptionsDialog';
 import Panel from './Panel';
+import RoundButton from './RoundButton';
 
-const DAYS = Array.from({ length: 28 }, (_, i) => ({ value: i + 1, label: `Día ${i + 1}` }));
+const DAYS = Array.from({ length: 28 }, (_, i) => ({ value: i + 1, label: `Día ${i + 1} de cada mes` }));
+
+// Píldora de dato del plan (cuotas, recordatorio). Si tiene onPress, se puede tocar.
+function InfoPill({ icon, label, onPress }) {
+  const theme = useTheme();
+  const content = (
+    <>
+      <Icon source={icon} size={14} color={theme.colors.onSurfaceVariant} />
+      <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+        {label}
+      </Text>
+      {onPress ? <Icon source="pencil-outline" size={12} color={theme.colors.primary} /> : null}
+    </>
+  );
+  if (!onPress) return <View style={[styles.pill, { backgroundColor: theme.colors.surfaceVariant }]}>{content}</View>;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}. Cambiar`}
+      style={({ pressed }) => [styles.pill, { backgroundColor: theme.colors.surfaceVariant }, pressed ? { opacity: 0.7 } : null]}
+    >
+      {content}
+    </Pressable>
+  );
+}
 
 // Un plan de cuotas: alguien pagó por todos y los demás le devuelven de a poco.
 // Flujo: el deudor toca "Pagué una cuota" (queda pendiente) y quien cobró la confirma.
@@ -26,15 +54,14 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
   const payments = usePlanPayments(tripId, plan.id);
   const [busy, setBusy] = useState(false);
   const [choosingDay, setChoosingDay] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const { currentTrip } = useTrip();
   const reminderDay = plan.reminderDay || DEFAULT_REMINDER_DAY;
 
-  const creditor = membersById[plan.creditorId];
-  const creditorName = (creditor && creditor.displayName) || 'quien pagó';
   const iAmCreditor = plan.creditorId === myUid;
   const canDelete = iAmCreditor || plan.createdBy === myUid;
   const debtors = plan.debtors || [];
-  const nameOf = (id) => (membersById[id] && membersById[id].displayName) || 'Alguien';
+  const nameOf = (id) => shortName(membersById[id], id === myUid);
 
   const run = async (fn) => {
     setBusy(true);
@@ -61,186 +88,245 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
       remaining: remainingCents(amounts, confirmed),
     };
   });
-  const allDone =
-    stats.length > 0 && stats.every((s) => s.confirmed >= plan.installments);
-  const pendingToConfirm = iAmCreditor
-    ? payments.filter((p) => p.status === 'pending')
-    : [];
+  const allDone = stats.length > 0 && stats.every((s) => s.confirmed >= plan.installments);
+  const pendingToConfirm = iAmCreditor ? payments.filter((p) => p.status === 'pending') : [];
+  const owedTotal = debtors.reduce((s, d) => s + toCents(d.owed), 0);
+  const returned = stats.reduce((s, x) => s + (toCents(x.debtor.owed) - x.remaining), 0);
 
-  const onDelete = () => {
-    Alert.alert(
-      'Eliminar plan',
-      `¿Eliminar "${plan.title}" y todas sus cuotas registradas? No se puede deshacer.`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Eliminar', style: 'destructive', onPress: () => run(() => deletePlan(tripId, plan.id)) },
-      ]
-    );
+  const onPaid = (debtorId) =>
+    run(async () => {
+      const amountCents = stats.find((s) => s.debtor.uid === debtorId).next;
+      await addPayment(tripId, plan.id, debtorId);
+      sendPush(paymentReportedMessages({ trip: currentTrip, plan, debtorId, amountCents, membersById, currency }));
+    });
+
+  const onConfirm = (p, debtorStats) =>
+    run(async () => {
+      await confirmPayment(tripId, plan.id, p.id);
+      sendPush(
+        paymentConfirmedMessages({
+          trip: currentTrip,
+          plan,
+          debtorId: p.debtorId,
+          number: (debtorStats ? debtorStats.confirmed : 0) + 1,
+          membersById,
+        })
+      );
+    });
+
+  const onDelete = async () => {
+    await run(() => deletePlan(tripId, plan.id));
+    setConfirmDelete(false);
   };
 
   return (
     <Panel style={styles.card}>
-      <Panel.Content>
+      <Panel.Content style={{ gap: space.md }}>
+        {/* Encabezado */}
         <View style={styles.header}>
+          <View style={[styles.bubble, { backgroundColor: theme.colors.primaryContainer }]}>
+            <Icon source="airplane" size={22} color={theme.colors.primary} />
+          </View>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.title, { color: theme.colors.primary }]}>{plan.title}</Text>
-            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-              Pagó {creditorName} · total {formatMoney(plan.totalAmount, currency)} · {plan.installments} cuotas
+            <Text variant="titleLarge" numberOfLines={1}>
+              {plan.title}
             </Text>
+            <View style={styles.payer}>
+              <MemberAvatar member={membersById[plan.creditorId]} size={18} />
+              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }} numberOfLines={1}>
+                {iAmCreditor ? 'Pagaste vos' : `Pagó ${nameOf(plan.creditorId)}`} · {formatMoney(plan.totalAmount, currency)}
+              </Text>
+            </View>
           </View>
           {canDelete ? (
-            <IconButton icon="delete-outline" onPress={onDelete} disabled={busy} accessibilityLabel="Eliminar plan" />
+            <RoundButton icon="delete-outline" danger label="Eliminar plan" onPress={() => setConfirmDelete(true)} />
           ) : null}
         </View>
 
-        <View style={styles.reminder}>
-          <Text variant="bodySmall" style={{ flex: 1, color: theme.colors.onSurfaceVariant }}>
-            Recordatorio a quienes deben: día {reminderDay} de cada mes
-          </Text>
-          {iAmCreditor ? (
-            <Button compact mode="text" onPress={() => setChoosingDay(true)} disabled={busy}>
-              Cambiar
-            </Button>
-          ) : null}
+        <View style={styles.pills}>
+          <InfoPill icon="calendar-sync-outline" label={plan.installments === 1 ? '1 cuota' : `${plan.installments} cuotas`} />
+          <InfoPill
+            icon="bell-ring-outline"
+            label={`Aviso el día ${reminderDay}`}
+            onPress={iAmCreditor && !busy ? () => setChoosingDay(true) : undefined}
+          />
         </View>
 
+        {/* Cuánto se devolvió en total */}
         {allDone ? (
-          <Chip icon="party-popper" style={styles.doneChip}>
-            ¡Todo devuelto!
-          </Chip>
+          <View style={[styles.done, { backgroundColor: theme.colors.primaryContainer }]}>
+            <Icon source="check-decagram-outline" size={24} color={theme.colors.primary} />
+            <Text variant="titleSmall" style={{ flex: 1, color: theme.colors.onPrimaryContainer }}>
+              ¡Todo devuelto!
+            </Text>
+          </View>
+        ) : owedTotal ? (
+          <View style={{ gap: 6 }}>
+            <View style={styles.row}>
+              <Text variant="labelMedium" style={{ flex: 1, color: theme.colors.onSurfaceVariant }}>
+                Devuelto
+              </Text>
+              <Text variant="labelLarge">
+                {formatCents(returned, currency)}{' '}
+                <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                  de {formatCents(owedTotal, currency)}
+                </Text>
+              </Text>
+            </View>
+            <ProgressBar progress={owedTotal ? returned / owedTotal : 0} style={styles.progress} />
+          </View>
         ) : null}
 
-        {stats.map(({ debtor, confirmed, pending, next, remaining }) => {
-          const isMe = debtor.uid === myUid;
-          const completed = confirmed >= plan.installments;
-          const canPay = isMe && confirmed + pending.length < plan.installments;
-          return (
-            <View key={debtor.uid} style={styles.debtor}>
-              <Divider style={{ marginBottom: 12 }} />
-              <View style={styles.debtorHeader}>
-                <MemberAvatar member={membersById[debtor.uid]} size={32} />
-                <View style={{ flex: 1 }}>
-                  <Text variant="titleSmall">
-                    {nameOf(debtor.uid)}
-                    {isMe ? ' (vos)' : ''}
-                  </Text>
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                    Debe {formatMoney(debtor.owed, currency)} · {formatCents(next, currency)} por cuota
-                  </Text>
+        {/* Cada uno */}
+        <View style={{ gap: space.sm }}>
+          {stats.map(({ debtor, confirmed, pending, next, remaining }) => {
+            const isMe = debtor.uid === myUid;
+            const completed = confirmed >= plan.installments;
+            const canPay = isMe && confirmed + pending.length < plan.installments;
+            return (
+              <View
+                key={debtor.uid}
+                style={[
+                  styles.debtor,
+                  isMe
+                    ? { backgroundColor: theme.colors.surfaceVariant }
+                    : { borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.outlineVariant },
+                ]}
+              >
+                <View style={styles.row}>
+                  <MemberAvatar member={membersById[debtor.uid]} size={36} />
+                  <View style={{ flex: 1 }}>
+                    <Text variant="titleSmall" numberOfLines={1}>
+                      {nameOf(debtor.uid)}
+                    </Text>
+                    <Text variant="labelMedium" numberOfLines={1} style={{ color: theme.colors.onSurfaceVariant }}>
+                      Cuota de {formatCents(next, currency)}
+                    </Text>
+                  </View>
+                  {completed ? (
+                    <View style={styles.row}>
+                      <Icon source="check-circle" size={18} color={theme.colors.primary} />
+                      <Text variant="labelLarge" style={{ color: theme.colors.primary }}>
+                        Completo
+                      </Text>
+                    </View>
+                  ) : (
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                        Resta
+                      </Text>
+                      <Text variant="titleSmall">{formatCents(remaining, currency)}</Text>
+                    </View>
+                  )}
                 </View>
-              </View>
-
-              <View style={{ marginTop: 10 }}>
                 <InstallmentBar total={plan.installments} confirmed={confirmed} pending={pending.length} />
-              </View>
-              <Text variant="bodySmall" style={{ marginTop: 6, color: theme.colors.onSurfaceVariant }}>
-                {confirmed}/{plan.installments} confirmadas
-                {pending.length ? ` · ${pending.length} esperando confirmación` : ''}
-                {completed ? ' · ¡completo!' : ` · restan ${formatCents(remaining, currency)}`}
-              </Text>
-
-              {isMe ? (
-                <View style={styles.actions}>
-                  {canPay ? (
-                    <Button
-                      mode="contained-tonal"
-                      icon="plus"
-                      disabled={busy}
-                      onPress={() =>
-                        run(async () => {
-                          const amountCents = stats.find((s) => s.debtor.uid === debtor.uid).next;
-                          await addPayment(tripId, plan.id, debtor.uid);
-                          sendPush(
-                            paymentReportedMessages({
-                              trip: currentTrip,
-                              plan,
-                              debtorId: debtor.uid,
-                              amountCents,
-                              membersById,
-                              currency,
-                            })
-                          );
-                        })
-                      }
-                    >
-                      Pagué una cuota
-                    </Button>
-                  ) : null}
-                  {pending.length > 0 ? (
-                    <Button
-                      mode="text"
-                      disabled={busy}
-                      onPress={() => run(() => removePayment(tripId, plan.id, pending[pending.length - 1].id))}
-                    >
-                      Deshacer
-                    </Button>
+                <View style={styles.row}>
+                  <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                    {confirmed} de {plan.installments} confirmadas
+                  </Text>
+                  {pending.length ? (
+                    <>
+                      <Icon source="clock-outline" size={14} color={theme.colors.secondary} />
+                      <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                        {pending.length === 1 ? '1 esperando' : `${pending.length} esperando`}
+                      </Text>
+                    </>
                   ) : null}
                 </View>
-              ) : null}
-            </View>
-          );
-        })}
 
+                {isMe && (canPay || pending.length) ? (
+                  <View style={styles.actions}>
+                    {canPay ? (
+                      <Pressable
+                        onPress={() => onPaid(debtor.uid)}
+                        disabled={busy}
+                        accessibilityRole="button"
+                        accessibilityLabel="Pagué una cuota"
+                        style={({ pressed }) => [
+                          styles.payButton,
+                          { backgroundColor: theme.colors.primary },
+                          pressed || busy ? { opacity: 0.8 } : null,
+                        ]}
+                      >
+                        <Icon source="check" size={18} color={theme.colors.onPrimary} />
+                        <Text variant="labelLarge" style={{ color: theme.colors.onPrimary }}>
+                          Pagué una cuota
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                    {pending.length > 0 ? (
+                      <Pressable
+                        onPress={() => run(() => removePayment(tripId, plan.id, pending[pending.length - 1].id))}
+                        disabled={busy}
+                        accessibilityRole="button"
+                        accessibilityLabel="Deshacer el último aviso"
+                        style={({ pressed }) => [
+                          styles.undo,
+                          { borderColor: theme.colors.outlineVariant },
+                          pressed ? { opacity: 0.7 } : null,
+                        ]}
+                      >
+                        <Icon source="undo" size={16} color={theme.colors.onSurfaceVariant} />
+                        <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant }}>
+                          Deshacer
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+
+        {/* Avisos de pago para confirmar (solo quien cobró) */}
         {pendingToConfirm.length > 0 ? (
-          <View style={styles.debtor}>
-            <Divider style={{ marginBottom: 12 }} />
-            <Text variant="titleSmall" style={{ marginBottom: 8 }}>
-              Para confirmar
-            </Text>
+          <View style={[styles.toConfirm, { borderColor: theme.colors.secondary }]}>
+            <View style={styles.row}>
+              <Icon source="bell-badge-outline" size={18} color={theme.colors.secondary} />
+              <Text variant="titleSmall">Para confirmar</Text>
+            </View>
             {pendingToConfirm.map((p) => {
               // Qué número de cuota es: las confirmadas más las pendientes anteriores.
               const debtorStats = stats.find((s) => s.debtor.uid === p.debtorId);
-              const index = debtorStats
-                ? debtorStats.confirmed + debtorStats.pending.findIndex((x) => x.id === p.id)
-                : -1;
+              const index = debtorStats ? debtorStats.confirmed + debtorStats.pending.findIndex((x) => x.id === p.id) : -1;
               const amount = debtorStats ? debtorStats.amounts[index] || 0 : 0;
               return (
-                <View key={p.id} style={styles.pendingRow}>
+                <View key={p.id} style={styles.row}>
+                  <MemberAvatar member={membersById[p.debtorId]} size={32} />
                   <View style={{ flex: 1 }}>
-                    <Text variant="bodyMedium">{nameOf(p.debtorId)} avisó que pagó una cuota</Text>
-                    <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                      {formatCents(amount, currency)}
+                    <Text variant="titleSmall" numberOfLines={1}>
+                      {nameOf(p.debtorId)}
+                    </Text>
+                    <Text variant="labelMedium" numberOfLines={1} style={{ color: theme.colors.onSurfaceVariant }}>
+                      Cuota {index + 1} · {formatCents(amount, currency)}
                     </Text>
                   </View>
-                  <Button
-                    mode="contained"
-                    compact
+                  <RoundButton icon="close" danger label="Rechazar" onPress={busy ? undefined : () => run(() => removePayment(tripId, plan.id, p.id))} />
+                  <Pressable
+                    onPress={() => onConfirm(p, debtorStats)}
                     disabled={busy}
-                    onPress={() =>
-                      run(async () => {
-                        await confirmPayment(tripId, plan.id, p.id);
-                        sendPush(
-                          paymentConfirmedMessages({
-                            trip: currentTrip,
-                            plan,
-                            debtorId: p.debtorId,
-                            number: (debtorStats ? debtorStats.confirmed : 0) + 1,
-                            membersById,
-                          })
-                        );
-                      })
-                    }
+                    accessibilityRole="button"
+                    accessibilityLabel={`Confirmar la cuota de ${nameOf(p.debtorId)}`}
+                    style={({ pressed }) => [
+                      styles.confirm,
+                      { backgroundColor: theme.colors.primary },
+                      pressed || busy ? { opacity: 0.8 } : null,
+                    ]}
                   >
-                    OK
-                  </Button>
-                  <Button
-                    mode="text"
-                    compact
-                    textColor={theme.colors.error}
-                    disabled={busy}
-                    onPress={() => run(() => removePayment(tripId, plan.id, p.id))}
-                  >
-                    Rechazar
-                  </Button>
+                    <Icon source="check" size={20} color={theme.colors.onPrimary} />
+                  </Pressable>
                 </View>
               );
             })}
           </View>
         ) : null}
       </Panel.Content>
+
       <OptionsDialog
         visible={choosingDay}
         title="Día del recordatorio"
+        icon="bell-ring-outline"
         options={DAYS}
         selected={reminderDay}
         onSelect={(day) => {
@@ -249,18 +335,49 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
         }}
         onDismiss={() => setChoosingDay(false)}
       />
+      <ConfirmDialog
+        visible={confirmDelete}
+        title="¿Eliminar el plan?"
+        message={`"${plan.title}" y todas sus cuotas registradas se borran para todos. No se puede deshacer.`}
+        confirmLabel="Eliminar"
+        busy={busy}
+        onConfirm={onDelete}
+        onDismiss={() => setConfirmDelete(false)}
+      />
     </Panel>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { marginBottom: 16 },
-  header: { flexDirection: 'row', alignItems: 'flex-start' },
-  title: { fontFamily: heading, fontSize: 24 },
-  reminder: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
-  doneChip: { alignSelf: 'flex-start', marginTop: 8 },
-  debtor: { marginTop: 14 },
-  debtorHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
-  pendingRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 8 },
+  card: { marginBottom: space.lg },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  bubble: { width: 48, height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  payer: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 28, paddingHorizontal: space.md, borderRadius: radius.pill },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  progress: { height: 8, borderRadius: 4 },
+  done: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.md },
+  debtor: { borderRadius: radius.md, padding: space.md, gap: space.sm },
+  actions: { flexDirection: 'row', gap: space.sm, marginTop: space.xs },
+  payButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 44,
+    borderRadius: radius.pill,
+  },
+  undo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    height: 44,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  toConfirm: { borderWidth: 1.5, borderRadius: radius.md, padding: space.md, gap: space.md },
+  confirm: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 });

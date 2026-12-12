@@ -44,8 +44,8 @@
         "expo-image-picker",
         {
           "photosPermission": "Bitácora usa tus fotos para el perfil, los tickets, los documentos y el álbum del viaje.",
-          "cameraPermission": "Bitácora usa la cámara para sacar fotos del viaje, de tickets y de documentos.",
-          "microphonePermission": false
+          "cameraPermission": "Bitácora usa la cámara para sacar fotos y grabar videos cortos del viaje, de tickets y de documentos.",
+          "microphonePermission": "Bitácora usa el micrófono para el sonido de los videos cortos del diario."
         }
       ],
       "@react-native-firebase/app",
@@ -62,9 +62,25 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/android-icon-monochrome.png",
+          "icon": "./assets/notification-icon.png",
           "color": "#14586B",
           "defaultChannel": "avisos"
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Bitácora usa el micrófono para grabar audios cortos en el diario de viaje.",
+          "recordAudioAndroid": true,
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
+        }
+      ],
+      [
+        "expo-video",
+        {
+          "supportsBackgroundPlayback": false,
+          "supportsPictureInPicture": false
         }
       ]
     ],

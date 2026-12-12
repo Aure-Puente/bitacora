@@ -97,6 +97,12 @@ async function deleteWholeTrip(trip, uid) {
     await removeObject(d.data().thumbPath);
     await removeObject(d.data().path);
   }
+  // Audios y videos del diario (no están en files).
+  for (const d of await docsOf(col(trip.id, 'journal'))) {
+    await removeObject(d.data().audioPath);
+    await removeObject(d.data().videoPath);
+    await removeObject(d.data().videoThumbPath);
+  }
   const plans = await docsOf(col(trip.id, 'plans'));
   const refs = files.map((d) => d.ref);
   for (const p of plans) {

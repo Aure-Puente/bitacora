@@ -78,7 +78,11 @@ export function buildTheme(isDark) {
       heroStart: p.heroStart,
       heroEnd: p.heroEnd,
       onHero: '#FFFFFF',
+      // Cajitas "de vidrio" sobre la portada (cuenta regresiva, ícono del viaje, botones).
+      heroGlass: 'rgba(255,255,255,0.12)',
+      heroGlassBorder: 'rgba(255,255,255,0.16)',
       skeleton: p.skeleton,
+      chart: p.chart,
       elevation: isDark
         ? {
             level0: 'transparent',

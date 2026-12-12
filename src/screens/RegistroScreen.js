@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Divider, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Text, TextInput, useTheme } from 'react-native-paper';
 
 import AvatarPicker from '../components/AvatarPicker';
+import FormError from '../components/FormError';
 import { useAuth } from '../context/AuthContext';
 import { heading } from '../theme/fonts';
+import { radius, space } from '../theme/tokens';
 import { friendlyError } from '../utils/firebaseErrors';
 
 export default function RegistroScreen({ navigation }) {
@@ -63,7 +65,7 @@ export default function RegistroScreen({ navigation }) {
       behavior="padding"
     >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={[styles.title, { color: theme.colors.primary }]}>Crear cuenta</Text>
+        <Text style={[styles.title, { color: theme.colors.onSurface }]}>Crear cuenta</Text>
         <Text variant="bodyMedium" style={[styles.subtitle, { color: theme.colors.onSurfaceVariant }]}>
           Sumate para armar y compartir tus viajes
         </Text>
@@ -126,22 +128,21 @@ export default function RegistroScreen({ navigation }) {
         />
 
         {error ? (
-          <HelperText type="error" visible>
-            {error}
-          </HelperText>
+          <View style={styles.message}>
+            <FormError text={error} />
+          </View>
         ) : null}
 
-        <Button mode="contained" onPress={onRegister} loading={loading} disabled={loading || googleLoading} style={styles.button}>
+        <Button
+          mode="contained"
+          onPress={onRegister}
+          loading={loading}
+          disabled={loading || googleLoading}
+          style={styles.button}
+          contentStyle={styles.buttonContent}
+        >
           Crear cuenta
         </Button>
-
-        <View style={styles.dividerRow}>
-          <Divider style={styles.divider} />
-          <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-            o
-          </Text>
-          <Divider style={styles.divider} />
-        </View>
 
         <Button
           mode="outlined"
@@ -149,7 +150,8 @@ export default function RegistroScreen({ navigation }) {
           onPress={onGoogle}
           loading={googleLoading}
           disabled={loading || googleLoading}
-          style={styles.button}
+          style={[styles.button, styles.google]}
+          contentStyle={styles.buttonContent}
         >
           Registrarme con Google
         </Button>
@@ -168,13 +170,15 @@ export default function RegistroScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  photoHint: { textAlign: 'center', marginTop: 8, marginBottom: 16 },
-  content: { flexGrow: 1, justifyContent: 'center', padding: 24 },
-  title: { fontFamily: heading, fontSize: 32, textAlign: 'center' },
-  subtitle: { textAlign: 'center', marginBottom: 24, marginTop: 4 },
-  input: { marginBottom: 12 },
-  button: { marginTop: 8 },
-  dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 16 },
-  divider: { flex: 1 },
+  photoHint: { textAlign: 'center', marginTop: space.sm, marginBottom: space.xl },
+  content: { flexGrow: 1, justifyContent: 'center', padding: space.xl },
+  title: { fontFamily: heading, fontSize: 32, letterSpacing: -0.5, textAlign: 'center' },
+  subtitle: { textAlign: 'center', marginBottom: space.xl, marginTop: space.xs },
+  input: { marginBottom: space.md },
+  message: { marginBottom: space.sm },
+  button: { marginTop: space.sm, borderRadius: radius.pill },
+  buttonContent: { height: 50 },
+  google: { marginTop: space.md },
+
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 16 },
 });

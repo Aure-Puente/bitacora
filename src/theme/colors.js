@@ -22,6 +22,8 @@ export const palettes = {
     heroStart: '#14586B',
     heroEnd: '#0B3A47',
     skeleton: '#E9E3D6',
+    // Gráficos: un color por categoría, en el orden de constants/categories (validado para daltonismo).
+    chart: ['#0090AD', '#E5992A', '#6B52C2', '#2DA36B', '#3A86E0', '#D85A3F'],
   },
   dark: {
     primary: '#6FB7CC',
@@ -38,6 +40,7 @@ export const palettes = {
     heroStart: '#1C5E70',
     heroEnd: '#0F2E38',
     skeleton: '#26323A',
+    chart: ['#16A3C0', '#D08A26', '#8C76E0', '#36B178', '#4F95EA', '#E06A4E'],
   },
 };
 

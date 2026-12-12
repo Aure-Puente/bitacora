@@ -37,7 +37,7 @@ export default function EmptyState({ icon, title, subtitle, actionLabel, onActio
         </Text>
       ) : null}
       {actionLabel ? (
-        <Button mode="contained" icon="plus" onPress={onAction} style={styles.button} contentStyle={styles.buttonContent}>
+        <Button mode="contained" icon="plus" onPress={onAction} style={styles.button} contentStyle={{ height: 52 }}>
           {actionLabel}
         </Button>
       ) : null}
@@ -46,7 +46,7 @@ export default function EmptyState({ icon, title, subtitle, actionLabel, onActio
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', paddingTop: space.xxl, paddingBottom: space.xxl, paddingHorizontal: space.xl },
+  wrap: { alignItems: 'center', paddingTop: space.xxl, paddingBottom: space.xxl },
   compact: { paddingTop: space.lg, paddingBottom: space.lg },
   halo: {},
   badge: {
@@ -57,8 +57,7 @@ const styles = StyleSheet.create({
   },
   dot: { position: 'absolute', width: 10, height: 10, borderRadius: 5 },
   dotSmall: { position: 'absolute', width: 6, height: 6, borderRadius: 3, opacity: 0.5 },
-  title: { textAlign: 'center' },
-  subtitle: { marginTop: space.sm, textAlign: 'center', maxWidth: 320 },
-  button: { marginTop: space.xl },
-  buttonContent: { paddingHorizontal: space.sm },
+  subtitle: { marginTop: space.sm, textAlign: 'center', maxWidth: 320, paddingHorizontal: space.xl },
+  title: { textAlign: 'center', paddingHorizontal: space.xl },
+  button: { alignSelf: 'stretch', marginTop: space.xxl },
 });

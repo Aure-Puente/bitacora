@@ -21,14 +21,3 @@ export function progressOf(items) {
   const done = items.filter((i) => i.done).length;
   return { done, total: items.length, ratio: items.length ? done / items.length : 0 };
 }
-
-// Textos de la plantilla que todavía no están en la lista (sin distinguir tildes ni mayúsculas).
-export function missingFromTemplate(templateItems, existing) {
-  const have = new Set(existing.map((i) => normalizeText(i.text)));
-  return templateItems.filter((text) => {
-    const key = normalizeText(text);
-    if (have.has(key)) return false;
-    have.add(key);
-    return true;
-  });
-}

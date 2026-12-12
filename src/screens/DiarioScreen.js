@@ -1,7 +1,9 @@
 import React, { useMemo } from 'react';
-import { SectionList, StyleSheet, View } from 'react-native';
-import { FAB, Text, useTheme } from 'react-native-paper';
+import { Pressable, SectionList, StyleSheet, View } from 'react-native';
+import { Button, FAB, Text, useTheme } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import CompassRose from '../components/CompassRose';
 import EmptyState from '../components/EmptyState';
 import JournalEntryCard from '../components/JournalEntryCard';
 import Skeleton from '../components/Skeleton';
@@ -20,6 +22,7 @@ const RAIL = 36; // ancho de la columna del camino
 // Diario de viaje: un camino que une cada momento del viaje, día por día.
 export default function DiarioScreen({ navigation }) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { currentTrip } = useTrip();
   const { entries, loading } = useJournal(currentTrip.id);
@@ -31,9 +34,9 @@ export default function DiarioScreen({ navigation }) {
     () => groupByDay(entries, days).map((g) => ({ ...g, data: g.entries })),
     [entries, days]
   );
-  const lastDay = sections.length ? sections[sections.length - 1].day : null;
   const line = theme.colors.outlineVariant;
 
+  const write = () => navigation.navigate('EntradaDiario');
   const open = (entry) => navigation.navigate('DiarioEntrada', { entryId: entry.id });
 
   return (
@@ -42,7 +45,7 @@ export default function DiarioScreen({ navigation }) {
         sections={loading ? [] : sections}
         keyExtractor={(e) => e.id}
         stickySectionHeadersEnabled={false}
-        contentContainerStyle={{ paddingBottom: 110, paddingTop: space.sm }}
+        contentContainerStyle={{ paddingBottom: 110 + insets.bottom, paddingTop: space.sm }}
         renderSectionHeader={({ section }) => (
           <View style={styles.dayRow}>
             <View style={styles.rail}>
@@ -58,24 +61,26 @@ export default function DiarioScreen({ navigation }) {
                 {formatDayLong(section.day)}
               </Text>
             </View>
+            <View style={[styles.count, { backgroundColor: theme.colors.surfaceVariant }]}>
+              <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                {section.data.length} {section.data.length === 1 ? 'momento' : 'momentos'}
+              </Text>
+            </View>
           </View>
         )}
         renderItem={({ item, index, section }) => {
           const photo = item.photoFileId && files.find((f) => f.id === item.photoFileId);
-          const isLast = section.day === lastDay && index === section.data.length - 1;
           return (
             <View style={styles.stop}>
               <View style={styles.rail}>
-                <View style={[styles.line, { backgroundColor: line, top: 0, bottom: isLast ? undefined : 0, height: isLast ? 22 : undefined }]} />
+                <View style={[styles.line, { backgroundColor: line, top: 0, bottom: 0 }]} />
                 <View style={[styles.dot, { borderColor: theme.colors.primary, backgroundColor: theme.colors.background }]} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text variant="labelLarge" style={[styles.time, { color: theme.colors.primary }]}>
-                  {entryTime(item)}
-                </Text>
                 <JournalEntryCard
                   entry={item}
                   photo={photo}
+                  time={entryTime(item)}
                   commentCount={(byEntry[item.id] || []).length}
                   onPress={() => open(item)}
                   onComments={() => open(item)}
@@ -85,17 +90,40 @@ export default function DiarioScreen({ navigation }) {
             </View>
           );
         }}
+        ListFooterComponent={
+          !loading && sections.length ? (
+            <Pressable onPress={write} accessibilityRole="button" accessibilityLabel="Sumar un momento" style={styles.end}>
+              <View style={styles.rail}>
+                <View style={[styles.line, { backgroundColor: line, top: 0, height: 10 }]} />
+                <View style={[styles.endRose, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
+                  <CompassRose size={26} color={theme.colors.primary} north={theme.colors.secondary} hole={theme.colors.surface} />
+                </View>
+              </View>
+              <View style={{ flex: 1, paddingTop: 14 }}>
+                <Text variant="titleSmall">El viaje sigue</Text>
+                <Text variant="bodySmall" style={{ color: theme.colors.primary }}>
+                  Sumá el próximo momento
+                </Text>
+              </View>
+            </Pressable>
+          ) : null
+        }
         ListEmptyComponent={
           loading ? (
             <Skeleton variant="cards" count={2} />
           ) : (
-            <EmptyState
-              icon="map-marker-path"
-              title="El diario está vacío"
-              subtitle="Contá el viaje a medida que pasa: una foto, dónde están y qué están haciendo. Todo el grupo lo ve y puede comentar."
-              actionLabel="Escribir la primera"
-              onAction={() => navigation.navigate('EntradaDiario')}
-            />
+            <View style={{ paddingHorizontal: gutter }}>
+              <EmptyState
+                icon={({ size }) => (
+                  <CompassRose size={size * 1.2} color={theme.colors.primary} north={theme.colors.secondary} hole={theme.colors.surface} />
+                )}
+                title="El recorrido empieza acá"
+                subtitle="Contá el viaje a medida que pasa: una foto, dónde están y qué están haciendo. Todo el grupo lo ve y puede comentar."
+              />
+              <Button mode="contained" icon="pencil" onPress={write} contentStyle={{ height: 52 }} style={{ marginTop: space.sm }}>
+                Escribir el primer momento
+              </Button>
+            </View>
           )
         }
       />
@@ -103,9 +131,9 @@ export default function DiarioScreen({ navigation }) {
         <FAB
           icon="pencil"
           label="Escribir"
-          style={[styles.fab, { backgroundColor: theme.colors.primary }]}
+          style={[styles.fab, { backgroundColor: theme.colors.primary, bottom: space.lg + insets.bottom }]}
           color={theme.colors.onPrimary}
-          onPress={() => navigation.navigate('EntradaDiario')}
+          onPress={write}
         />
       ) : null}
     </View>
@@ -117,9 +145,11 @@ const styles = StyleSheet.create({
   stop: { flexDirection: 'row', paddingHorizontal: gutter, gap: space.md, paddingBottom: space.lg },
   rail: { width: RAIL, alignItems: 'center', alignSelf: 'stretch' },
   line: { position: 'absolute', width: 2, left: RAIL / 2 - 1 },
-  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 3, marginTop: 4 },
+  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 3, marginTop: 22 },
+  count: { paddingHorizontal: space.sm, height: 22, borderRadius: radius.pill, justifyContent: 'center' },
+  end: { flexDirection: 'row', paddingHorizontal: gutter, gap: space.md },
+  endRose: { width: RAIL, height: RAIL, borderRadius: RAIL / 2, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
   flag: { width: RAIL, height: RAIL, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', marginVertical: 'auto', top: 14 },
   flagText: { fontFamily: fonts.extrabold, fontSize: 15 },
-  time: { marginBottom: space.sm, marginTop: 1 },
-  fab: { position: 'absolute', right: 16, bottom: 16 },
+  fab: { position: 'absolute', right: gutter },
 });

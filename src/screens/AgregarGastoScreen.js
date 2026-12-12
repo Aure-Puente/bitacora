@@ -1,19 +1,17 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Alert, Image, Pressable, StyleSheet, View } from 'react-native';
-import {
-  Button,
-  Chip,
-  HelperText,
-  ProgressBar,
-  SegmentedButtons,
-  Text,
-  TextInput,
-  useTheme,
-} from 'react-native-paper';
+import { Alert, Image, Pressable, StyleSheet, TextInput as NativeInput, View } from 'react-native';
+import { Button, Icon, ProgressBar, Text, TextInput, useTheme } from 'react-native-paper';
 
+import ConfirmDialog from '../components/ConfirmDialog';
 import DateTimeField from '../components/DateTimeField';
-import MemberChip from '../components/MemberChip';
+import FormError from '../components/FormError';
+import FormSection from '../components/FormSection';
+import MemberTile, { MemberGrid } from '../components/MemberTile';
+import Panel from '../components/Panel';
+import Pick, { PickRow } from '../components/Pick';
 import ScreenContainer from '../components/ScreenContainer';
+import Segmented from '../components/Segmented';
+import SettingsRow from '../components/SettingsRow';
 import SourceDialog from '../components/SourceDialog';
 import SplitEditor, { parseInputs } from '../components/SplitEditor';
 import StorageImage from '../components/StorageImage';
@@ -24,13 +22,15 @@ import { useTrip } from '../context/TripContext';
 import useFiles from '../hooks/useFiles';
 import { deleteExpense, saveExpense } from '../services/expenseService';
 import { deleteFile, uploadFile } from '../services/fileService';
+import { tick } from '../services/haptics';
 import { sendPush } from '../services/notificationService';
+import { radius, space } from '../theme/tokens';
 import { crossedLevel } from '../utils/budget';
 import { convertCents, lastRate, rateToText } from '../utils/currency';
 import { toDate } from '../utils/dates';
 import { friendlyError } from '../utils/firebaseErrors';
-import { expenseMessages } from '../utils/notifications';
-import { EXPENSE_CURRENCIES, formatCents, parseAmount } from '../utils/money';
+import { expenseDeletedMessages, expenseEditedMessages, expenseMessages } from '../utils/notifications';
+import { currencySymbol, EXPENSE_CURRENCIES, formatCents, parseAmount } from '../utils/money';
 import { toCents } from '../utils/settle';
 import { equalInput, FULL_PERCENT, resolveShares, SPLIT_MODES, unitsToText } from '../utils/split';
 
@@ -55,6 +55,11 @@ export default function AgregarGastoScreen({ navigation, route }) {
     [expenses, expenseId]
   );
   const allIds = useMemo(() => members.map((m) => m.uid || m.id), [members]);
+  // Vos primero, después el resto en el orden del viaje.
+  const ordered = useMemo(
+    () => [...members].sort((a, b) => Number((b.uid || b.id) === user.uid) - Number((a.uid || a.id) === user.uid)),
+    [members, user.uid]
+  );
 
   const [description, setDescription] = useState(existing ? existing.description : '');
   // El monto se escribe en la moneda del gasto, que puede no ser la del viaje.
@@ -63,6 +68,7 @@ export default function AgregarGastoScreen({ navigation, route }) {
   const [amountText, setAmountText] = useState(
     existing ? String(existing.currency ? existing.originalAmount : existing.amount).replace('.', ',') : ''
   );
+  const [amountFocused, setAmountFocused] = useState(false);
   const [paidBy, setPaidBy] = useState(existing ? existing.paidBy : user.uid);
   // null = todos los integrantes de hoy. Al guardar queda fijo: quien se suma después no paga gastos anteriores.
   const [splitIds, setSplitIds] = useState(existing ? existing.splitBetween : null);
@@ -71,7 +77,9 @@ export default function AgregarGastoScreen({ navigation, route }) {
   const [category, setCategory] = useState(existing ? existing.category : 'comida');
   const [date, setDate] = useState(existing ? toDate(existing.date) || new Date() : new Date());
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null); // { field, text }
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   // Ticket: el guardado (receiptId) o uno recién elegido, que se sube al guardar el gasto.
   const { files } = useFiles(currentTrip.id, user.uid);
@@ -99,6 +107,10 @@ export default function AgregarGastoScreen({ navigation, route }) {
   const splitInput = parseInputs(splitTexts);
   const { shares, missing } = resolveShares({ input: splitInput, inputTotal, totalCents: tripCents });
 
+  const clearError = () => {
+    if (error) setError(null);
+  };
+
   const onCurrency = (next) => {
     setExpenseCurrency(next);
     if (next !== currency) setRateText(rateToText(lastRate(expenses, next)));
@@ -107,11 +119,14 @@ export default function AgregarGastoScreen({ navigation, route }) {
   // Arranca con lo mismo que partes iguales, para corregir solo lo que cambia.
   const onSplitMode = (next) => {
     setSplitMode(next);
+    clearError();
     if (next === 'equal') return;
     setSplitTexts(inputToTexts(equalInput(effectiveSplit, next === 'percent' ? FULL_PERCENT : originalCents)));
   };
 
   const toggleSplit = (id) => {
+    tick();
+    clearError();
     const set = new Set(effectiveSplit);
     if (set.has(id)) set.delete(id);
     else set.add(id);
@@ -120,31 +135,32 @@ export default function AgregarGastoScreen({ navigation, route }) {
   };
 
   const onSave = async () => {
-    setError('');
-    if (!description.trim()) {
-      setError('Escribí una descripción (ej: Cena).');
-      return;
-    }
+    setError(null);
     if (!validAmount) {
-      setError('Ingresá un monto mayor a cero.');
+      setError({ field: 'amount', text: 'Poné cuánto salió.' });
       return;
     }
     if (!validRate) {
-      setError(`Ingresá la cotización: cuánto vale 1 ${expenseCurrency} en ${currency}.`);
+      setError({ field: 'rate', text: `Poné la cotización: cuánto vale 1 ${expenseCurrency} en ${currency}.` });
       return;
     }
     if (tripCents <= 0) {
-      setError('Con esa cotización el gasto queda en cero.');
+      setError({ field: 'rate', text: 'Con esa cotización el gasto queda en cero.' });
+      return;
+    }
+    if (!description.trim()) {
+      setError({ field: 'description', text: 'Escribí qué se pagó (ej: Cena).' });
       return;
     }
     if (splitMode === 'equal' && !effectiveSplit.length) {
-      setError('Elegí entre quiénes se divide el gasto.');
+      setError({ field: 'split', text: 'Elegí entre quiénes se divide.' });
       return;
     }
     if (splitMode !== 'equal' && !shares) {
-      setError(
-        splitMode === 'percent' ? 'Los porcentajes tienen que sumar 100 %.' : 'Los montos tienen que sumar el total del gasto.'
-      );
+      setError({
+        field: 'split',
+        text: splitMode === 'percent' ? 'Los porcentajes tienen que sumar 100 %.' : 'Los montos tienen que sumar el total del gasto.',
+      });
       return;
     }
     setSaving(true);
@@ -196,6 +212,18 @@ export default function AgregarGastoScreen({ navigation, route }) {
         sendPush(
           expenseMessages({ trip: currentTrip, expense: saved, expenseId: savedId, authorId: user.uid, membersById, currency })
         );
+      } else {
+        sendPush(
+          expenseEditedMessages({
+            trip: currentTrip,
+            before: existing,
+            after: saved,
+            expenseId: existing.id,
+            authorId: user.uid,
+            membersById,
+            currency,
+          })
+        );
       }
       const before = existing ? totalCents - toCents(existing.amount) : totalCents;
       const crossed = crossedLevel(existing ? totalCents : before, before + tripCents, currentTrip.budget);
@@ -209,7 +237,7 @@ export default function AgregarGastoScreen({ navigation, route }) {
       }
       navigation.goBack();
     } catch (e) {
-      setError(friendlyError(e));
+      setError({ field: null, text: friendlyError(e) });
       setSaving(false);
       setUploadProgress(0);
     }
@@ -226,226 +254,396 @@ export default function AgregarGastoScreen({ navigation, route }) {
     setReceiptId(null);
   };
 
-  const onDelete = () => {
-    Alert.alert('Eliminar gasto', '¿Seguro que querés eliminar este gasto?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Eliminar',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteExpense(currentTrip.id, existing.id);
-            navigation.goBack();
-          } catch (e) {
-            Alert.alert('Ups', friendlyError(e));
-          }
-        },
-      },
-    ]);
+  const onDelete = async () => {
+    setDeleting(true);
+    try {
+      await deleteExpense(currentTrip.id, existing.id);
+      sendPush(expenseDeletedMessages({ trip: currentTrip, expense: existing, authorId: user.uid, membersById, currency }));
+      setConfirmDelete(false);
+      navigation.goBack();
+    } catch (e) {
+      setDeleting(false);
+      setConfirmDelete(false);
+      Alert.alert('Ups', friendlyError(e));
+    }
   };
+
+  const outline = { borderRadius: radius.md };
+  const amountError = !!error && error.field === 'amount';
+  const currencies = [currency, ...EXPENSE_CURRENCIES.filter((c) => c !== currency)];
+  const allSplit = effectiveSplit.length === allIds.length;
 
   return (
     <ScreenContainer
       footer={
-        <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} contentStyle={{ height: 52 }}>
-          {existing ? 'Guardar cambios' : 'Guardar gasto'}
-        </Button>
+        <View style={{ gap: space.md }}>
+          <FormError text={error && error.text} />
+          <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} contentStyle={{ height: 52 }}>
+            {existing ? 'Guardar cambios' : 'Guardar gasto'}
+          </Button>
+        </View>
       }
     >
-      <TextInput
-        label="¿Qué se pagó?"
-        mode="outlined"
-        value={description}
-        onChangeText={setDescription}
-        placeholder="Ej: Cena en el centro"
-        style={styles.input}
-      />
-      <TextInput
-        label="Monto"
-        mode="outlined"
-        value={amountText}
-        onChangeText={setAmountText}
-        keyboardType="decimal-pad"
-        left={<TextInput.Affix text={expenseCurrency === 'ARS' ? '$' : expenseCurrency} />}
-        style={styles.input}
-      />
-      <View style={styles.wrapRow}>
-        {[currency, ...EXPENSE_CURRENCIES.filter((c) => c !== currency)].map((c) => (
-          <Chip key={c} compact selected={expenseCurrency === c} showSelectedOverlay onPress={() => onCurrency(c)}>
-            {c}
-          </Chip>
-        ))}
-      </View>
-      {isForeign ? (
-        <>
-          <TextInput
-            label={`Cotización: 1 ${expenseCurrency} en ${currency}`}
-            mode="outlined"
-            value={rateText}
-            onChangeText={setRateText}
-            keyboardType="decimal-pad"
-            style={styles.rate}
-          />
-          <HelperText type="info" visible>
-            {tripCents > 0
-              ? `Se guarda como ${formatCents(tripCents, currency)}.`
-              : 'Queda propuesta la última que usaron.'}
-          </HelperText>
-        </>
-      ) : null}
-
-      <Text variant="titleSmall" style={styles.label}>
-        ¿Quién pagó?
-      </Text>
-      <View style={styles.wrapRow}>
-        {members.map((m) => {
-          const id = m.uid || m.id;
-          return (
-            <MemberChip key={id} member={m} selected={paidBy === id} onPress={() => setPaidBy(id)} />
-          );
-        })}
-      </View>
-
-      <Text variant="titleSmall" style={styles.label}>
-        ¿Cómo se divide?
-      </Text>
-      <SegmentedButtons
-        value={splitMode}
-        onValueChange={onSplitMode}
-        buttons={SPLIT_MODES.map((m) => ({ value: m.id, label: m.label }))}
-        style={{ marginBottom: 12 }}
-      />
-      {splitMode === 'equal' ? (
-        <View style={styles.wrapRow}>
-          <Chip
-            selected={effectiveSplit.length === allIds.length}
-            showSelectedOverlay
-            icon="account-group"
-            onPress={() => setSplitIds(null)}
+      {/* Cuánto: el monto grande, la moneda y, si es otra, la cotización */}
+      <Panel style={styles.first}>
+        <Panel.Content style={{ gap: space.md }}>
+          <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant }}>
+            ¿Cuánto salió?
+          </Text>
+          <View
+            style={[
+              styles.amountRow,
+              {
+                borderBottomColor: amountError
+                  ? theme.colors.error
+                  : amountFocused
+                    ? theme.colors.primary
+                    : theme.colors.outlineVariant,
+              },
+            ]}
           >
-            Todos
-          </Chip>
-          {members.map((m) => {
+            <Text variant="headlineMedium" style={{ color: amountText ? theme.colors.onSurface : theme.colors.outline }}>
+              {currencySymbol(expenseCurrency)}
+            </Text>
+            <NativeInput
+              value={amountText}
+              onChangeText={(t) => {
+                setAmountText(t);
+                clearError();
+              }}
+              onFocus={() => setAmountFocused(true)}
+              onBlur={() => setAmountFocused(false)}
+              keyboardType="decimal-pad"
+              placeholder="0"
+              placeholderTextColor={theme.colors.outline}
+              selectionColor={theme.colors.primary}
+              accessibilityLabel={`Monto en ${expenseCurrency}`}
+              autoFocus={!existing}
+              style={[styles.amountInput, theme.fonts.displaySmall, { color: theme.colors.onSurface }]}
+            />
+          </View>
+          <PickRow edge={space.lg}>
+            {currencies.map((c) => (
+              <Pick key={c} label={c} selected={expenseCurrency === c} onPress={() => onCurrency(c)} />
+            ))}
+          </PickRow>
+          {isForeign ? (
+            <View style={[styles.rateBox, { backgroundColor: theme.colors.surfaceVariant }]}>
+              <View style={styles.rateRow}>
+                <Text variant="titleSmall">1 {expenseCurrency} =</Text>
+                <View
+                  style={[
+                    styles.rateField,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: error && error.field === 'rate' ? theme.colors.error : theme.colors.outlineVariant,
+                    },
+                  ]}
+                >
+                  <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                    {currencySymbol(currency)}
+                  </Text>
+                  <NativeInput
+                    value={rateText}
+                    onChangeText={(t) => {
+                      setRateText(t);
+                      clearError();
+                    }}
+                    keyboardType="decimal-pad"
+                    placeholder="0"
+                    placeholderTextColor={theme.colors.outline}
+                    selectionColor={theme.colors.primary}
+                    accessibilityLabel={`Cotización: cuánto vale 1 ${expenseCurrency} en ${currency}`}
+                    style={[styles.rateInput, theme.fonts.bodyLarge, { color: theme.colors.onSurface }]}
+                  />
+                </View>
+              </View>
+              <View style={styles.rateRow}>
+                <Icon source="swap-horizontal" size={16} color={theme.colors.onSurfaceVariant} />
+                <Text variant="bodySmall" style={{ flex: 1, color: theme.colors.onSurfaceVariant }}>
+                  {tripCents > 0 ? (
+                    <>
+                      Se guarda como{' '}
+                      <Text variant="labelLarge" style={{ color: theme.colors.onSurface }}>
+                        {formatCents(tripCents, currency)}
+                      </Text>
+                    </>
+                  ) : rateText ? (
+                    'Poné el monto para ver cuánto queda.'
+                  ) : (
+                    `Cuánto vale 1 ${expenseCurrency} en ${currency}.`
+                  )}
+                </Text>
+              </View>
+            </View>
+          ) : null}
+        </Panel.Content>
+      </Panel>
+
+      {/* Qué */}
+      <FormSection icon="receipt-text-outline" title="Qué se pagó">
+        <TextInput
+          label="Descripción"
+          mode="outlined"
+          value={description}
+          onChangeText={(t) => {
+            setDescription(t);
+            clearError();
+          }}
+          placeholder="Ej: Cena en el centro"
+          maxLength={120}
+          error={!!error && error.field === 'description'}
+          outlineStyle={outline}
+        />
+        <View style={styles.wrap}>
+          {CATEGORIES.map((c) => (
+            <Pick key={c.id} icon={c.icon} label={c.label} selected={category === c.id} onPress={() => setCategory(c.id)} />
+          ))}
+        </View>
+      </FormSection>
+
+      {/* Quién pagó */}
+      <FormSection icon="wallet-outline" title="Quién pagó">
+        <MemberGrid>
+          {ordered.map((m) => {
             const id = m.uid || m.id;
             return (
-              <MemberChip
+              <MemberTile
                 key={id}
                 member={m}
-                selected={effectiveSplit.includes(id)}
-                onPress={() => toggleSplit(id)}
+                me={id === user.uid}
+                single
+                selected={paidBy === id}
+                onPress={() => {
+                  tick();
+                  setPaidBy(id);
+                }}
               />
             );
           })}
-        </View>
-      ) : (
-        <SplitEditor
-          mode={splitMode}
-          members={members}
-          texts={splitTexts}
-          missing={missing}
-          currency={expenseCurrency}
-          onChange={(id, text) => setSplitTexts((t) => ({ ...t, [id]: text }))}
+        </MemberGrid>
+      </FormSection>
+
+      {/* Cómo se divide */}
+      <FormSection
+        icon="account-multiple-outline"
+        title="Cómo se divide"
+        right={
+          splitMode === 'equal' && !allSplit && allIds.length > 1 ? (
+            <Button compact mode="text" onPress={() => setSplitIds(null)}>
+              Todos
+            </Button>
+          ) : null
+        }
+      >
+        <Segmented
+          options={SPLIT_MODES.map((m) => ({ value: m.id, label: m.label }))}
+          value={splitMode}
+          onChange={onSplitMode}
         />
-      )}
-      {splitMode === 'equal' && tripCents > 0 && effectiveSplit.length ? (
-        <HelperText type="info" visible>
-          Aprox. {formatCents(perPerson, currency)} por persona ({effectiveSplit.length}{' '}
-          {effectiveSplit.length === 1 ? 'persona' : 'personas'}).
-        </HelperText>
-      ) : null}
-
-      <Text variant="titleSmall" style={styles.label}>
-        Categoría
-      </Text>
-      <View style={styles.wrapRow}>
-        {CATEGORIES.map((c) => (
-          <Chip
-            key={c.id}
-            icon={c.icon}
-            selected={category === c.id}
-            showSelectedOverlay
-            onPress={() => setCategory(c.id)}
-          >
-            {c.label}
-          </Chip>
-        ))}
-      </View>
-
-      <View style={{ marginTop: 12 }}>
-        <DateTimeField label="Fecha" mode="date" value={date} onChange={setDate} />
-      </View>
-
-      <Text variant="titleSmall" style={styles.label}>
-        Ticket (opcional)
-      </Text>
-      {newReceipt || receipt ? (
-        <View style={styles.receiptRow}>
-          {newReceipt ? (
-            <Image source={{ uri: newReceipt.uri }} style={styles.receipt} />
-          ) : (
-            <Pressable
-              onPress={() => navigation.navigate('VerArchivo', { fileId: receipt.id })}
-              accessibilityRole="imagebutton"
-              accessibilityLabel="Ver ticket"
+        {splitMode === 'equal' ? (
+          <>
+            <MemberGrid>
+              {ordered.map((m) => {
+                const id = m.uid || m.id;
+                const inSplit = effectiveSplit.includes(id);
+                return (
+                  <MemberTile
+                    key={id}
+                    member={m}
+                    me={id === user.uid}
+                    selected={inSplit}
+                    detail={inSplit && tripCents > 0 ? formatCents(perPerson, currency) : inSplit ? null : 'No paga'}
+                    onPress={() => toggleSplit(id)}
+                  />
+                );
+              })}
+            </MemberGrid>
+            <View
+              style={[
+                styles.summary,
+                { backgroundColor: effectiveSplit.length ? theme.colors.surfaceVariant : theme.colors.errorContainer },
+              ]}
             >
-              <StorageImage path={receipt.thumbPath} style={styles.receipt} />
-            </Pressable>
-          )}
-          <View style={{ alignItems: 'flex-start' }}>
-            <Button mode="text" icon="camera-outline" disabled={saving} onPress={() => setChoosingReceipt(true)}>
-              Cambiar
-            </Button>
-            <Button mode="text" icon="close" disabled={saving} onPress={onReceiptRemove}>
-              Quitar
-            </Button>
-          </View>
-        </View>
-      ) : (
-        <Button
-          mode="outlined"
-          icon="camera-outline"
-          disabled={saving}
-          onPress={() => setChoosingReceipt(true)}
-          style={{ alignSelf: 'flex-start' }}
-        >
-          Adjuntar foto del ticket
-        </Button>
-      )}
-      <SourceDialog
-        visible={choosingReceipt}
-        onPicked={onReceiptPicked}
-        onDismiss={() => setChoosingReceipt(false)}
-      />
-      {saving && newReceipt ? <ProgressBar progress={uploadProgress} style={styles.progress} /> : null}
+              <Icon
+                source={effectiveSplit.length ? 'calculator-variant-outline' : 'account-question-outline'}
+                size={18}
+                color={effectiveSplit.length ? theme.colors.onSurfaceVariant : theme.colors.onErrorContainer}
+              />
+              <Text
+                variant="bodySmall"
+                style={{ flex: 1, color: effectiveSplit.length ? theme.colors.onSurfaceVariant : theme.colors.onErrorContainer }}
+              >
+                {!effectiveSplit.length
+                  ? 'Elegí al menos a una persona.'
+                  : allSplit
+                    ? `Entre todos${tripCents > 0 ? `: ${formatCents(perPerson, currency)} cada uno` : ''}.`
+                    : `Entre ${effectiveSplit.length} ${effectiveSplit.length === 1 ? 'persona' : 'personas'}${
+                        tripCents > 0 ? `: ${formatCents(perPerson, currency)} cada uno` : ''
+                      }.`}
+              </Text>
+            </View>
+          </>
+        ) : (
+          <SplitEditor
+            mode={splitMode}
+            members={ordered}
+            myUid={user.uid}
+            texts={splitTexts}
+            missing={missing}
+            currency={expenseCurrency}
+            onChange={(id, text) => {
+              setSplitTexts((t) => ({ ...t, [id]: text }));
+              clearError();
+            }}
+          />
+        )}
+      </FormSection>
 
-      {error ? (
-        <HelperText type="error" visible>
-          {error}
-        </HelperText>
+      {/* Cuándo */}
+      <FormSection icon="calendar-month-outline" title="Cuándo">
+        <DateTimeField mode="date" value={date} onChange={setDate} />
+      </FormSection>
+
+      {/* Ticket */}
+      <FormSection
+        icon="paperclip"
+        title="Ticket"
+        right={
+          <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+            Opcional
+          </Text>
+        }
+      >
+        {newReceipt || receipt ? (
+          <View style={styles.receiptRow}>
+            {newReceipt ? (
+              <Image source={{ uri: newReceipt.uri }} style={styles.receipt} />
+            ) : (
+              <Pressable
+                onPress={() => navigation.navigate('VerArchivo', { fileId: receipt.id })}
+                accessibilityRole="imagebutton"
+                accessibilityLabel="Ver ticket"
+              >
+                <StorageImage path={receipt.thumbPath} style={styles.receipt} />
+              </Pressable>
+            )}
+            <View style={{ flex: 1, gap: space.sm }}>
+              <Text variant="titleSmall">{newReceipt ? 'Ticket nuevo' : 'Ticket adjunto'}</Text>
+              <View style={styles.tools}>
+                <Pressable
+                  onPress={() => setChoosingReceipt(true)}
+                  disabled={saving}
+                  accessibilityRole="button"
+                  accessibilityLabel="Cambiar ticket"
+                  style={[styles.toolPill, { backgroundColor: theme.colors.primaryContainer }]}
+                >
+                  <Icon source="camera-outline" size={16} color={theme.colors.primary} />
+                  <Text variant="labelLarge" style={{ color: theme.colors.onPrimaryContainer }}>
+                    Cambiar
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={onReceiptRemove}
+                  disabled={saving}
+                  accessibilityRole="button"
+                  accessibilityLabel="Quitar ticket"
+                  style={[styles.toolPill, { borderWidth: 1, borderColor: theme.colors.outlineVariant }]}
+                >
+                  <Icon source="close" size={16} color={theme.colors.error} />
+                  <Text variant="labelLarge" style={{ color: theme.colors.error }}>
+                    Quitar
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        ) : (
+          <Pressable
+            onPress={() => setChoosingReceipt(true)}
+            disabled={saving}
+            accessibilityRole="button"
+            accessibilityLabel="Adjuntar foto del ticket"
+            style={({ pressed }) => [
+              styles.attach,
+              { borderColor: theme.colors.outline, backgroundColor: pressed ? theme.colors.surfaceVariant : 'transparent' },
+            ]}
+          >
+            <View style={[styles.attachIcon, { backgroundColor: theme.colors.primaryContainer }]}>
+              <Icon source="camera-plus-outline" size={22} color={theme.colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text variant="titleSmall">Adjuntar el ticket</Text>
+              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                Sacale una foto o elegila de la galería
+              </Text>
+            </View>
+          </Pressable>
+        )}
+        {saving && newReceipt ? <ProgressBar progress={uploadProgress} style={styles.progress} /> : null}
+      </FormSection>
+      <SourceDialog visible={choosingReceipt} onPicked={onReceiptPicked} onDismiss={() => setChoosingReceipt(false)} />
+
+      {existing ? (
+        <Panel style={{ marginTop: space.xl }}>
+          <SettingsRow
+            icon="delete-outline"
+            title="Eliminar gasto"
+            description="Se borra para todos y se recalculan los saldos"
+            danger
+            last
+            onPress={saving ? undefined : () => setConfirmDelete(true)}
+          />
+        </Panel>
       ) : null}
 
       {existing ? (
-        <Button
-          mode="text"
-          textColor={theme.colors.error}
-          icon="delete-outline"
-          onPress={onDelete}
-          disabled={saving}
-          style={{ marginTop: 8 }}
-        >
-          Eliminar gasto
-        </Button>
+        <ConfirmDialog
+          visible={confirmDelete}
+          title="¿Eliminar el gasto?"
+          message={`"${existing.description}" se borra para todo el grupo y se recalculan los saldos.`}
+          confirmLabel="Eliminar"
+          busy={deleting}
+          onConfirm={onDelete}
+          onDismiss={() => setConfirmDelete(false)}
+        />
       ) : null}
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  rate: { marginTop: 8 },
-  receiptRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 },
-  receipt: { width: 96, height: 96, borderRadius: 12 },
-  progress: { height: 8, borderRadius: 4, marginTop: 12 },
-  input: { marginBottom: 12 },
-  label: { marginTop: 16, marginBottom: 8 },
-  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
+  first: { marginTop: space.sm },
+  amountRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderBottomWidth: 2, paddingBottom: space.xs },
+  amountInput: { flex: 1, minWidth: 0, padding: 0 },
+  rateBox: { borderRadius: radius.md, padding: space.md, gap: space.sm },
+  rateRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  rateField: {
+    flex: 1,
+    height: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  rateInput: { flex: 1, minWidth: 0, padding: 0 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderRadius: radius.md, padding: space.md },
+  receiptRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  receipt: { width: 80, height: 80, borderRadius: radius.md },
+  tools: { flexDirection: 'row', gap: space.sm },
+  toolPill: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 34, paddingHorizontal: space.md, borderRadius: radius.pill },
+  attach: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    padding: space.md,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+  },
+  attachIcon: { width: 48, height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  progress: { height: 6, borderRadius: 3 },
 });

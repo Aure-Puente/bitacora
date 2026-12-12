@@ -1,28 +1,41 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, AppState, StyleSheet, View } from 'react-native';
-import { Button, Icon, Text, useTheme } from 'react-native-paper';
+import { Button, Divider, Icon, Switch, Text, useTheme } from 'react-native-paper';
 
 import { useAuth } from '../context/AuthContext';
 import { useConnection } from '../context/ConnectionContext';
-import { notificationsAllowed, registerDevice, sendTestPush } from '../services/notificationService';
+import { useTrip } from '../context/TripContext';
+import { notificationsAllowed, registerDevice, sendTestPush, setMutedTopics } from '../services/notificationService';
+import { NOTIFY_TOPICS } from '../utils/notifications';
 import { radius, space } from '../theme/tokens';
 import { friendlyError } from '../utils/firebaseErrors';
 import Panel from './Panel';
 
-// De qué avisa la app (se muestra como chips).
-const TOPICS = [
-  ['cash-multiple', 'Gastos'],
-  ['calendar-clock', 'Cuotas'],
-  ['book-open-page-variant-outline', 'Diario'],
-];
-
-// Avisos en Ajustes: activarlos en este celular y probar que lleguen.
+// Avisos en Ajustes: activarlos en este celular, elegir de qué temas y probar que lleguen.
 export default function NotificationSettings() {
   const theme = useTheme();
   const { user } = useAuth();
   const { online } = useConnection();
   const [allowed, setAllowed] = useState(null);
   const [busy, setBusy] = useState(false);
+  const { membersById } = useTrip();
+  const me = (user && membersById && membersById[user.uid]) || null;
+  const saved = (me && Array.isArray(me.mutedTopics) && me.mutedTopics) || [];
+  const [muted, setMuted] = useState(saved);
+  const savedKey = saved.join();
+  useEffect(() => {
+    setMuted(savedKey ? savedKey.split(',') : []);
+  }, [savedKey]);
+
+  // Se guarda en mi ficha de cada viaje: así quien manda un aviso sabe que no me lo tiene que mandar.
+  const onToggle = (id) => {
+    const next = muted.includes(id) ? muted.filter((t) => t !== id) : [...muted, id];
+    setMuted(next);
+    setMutedTopics(user.uid, next).catch((e) => {
+      setMuted(muted);
+      Alert.alert('Ups', friendlyError(e));
+    });
+  };
 
   // Al volver de los ajustes del celular puede haber cambiado el permiso.
   useEffect(() => {
@@ -86,16 +99,33 @@ export default function NotificationSettings() {
           <View style={[styles.dot, { backgroundColor: on ? theme.colors.success : theme.colors.outline }]} />
         </View>
 
-        <View style={styles.topics}>
-          {TOPICS.map(([icon, label]) => (
-            <View key={label} style={[styles.topic, { backgroundColor: theme.colors.surfaceVariant }]}>
-              <Icon source={icon} size={14} color={theme.colors.onSurfaceVariant} />
-              <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-                {label}
-              </Text>
-            </View>
-          ))}
-        </View>
+        {on ? (
+          <View>
+            {NOTIFY_TOPICS.map((t, i) => {
+              const enabled = !muted.includes(t.id);
+              return (
+                <View key={t.id}>
+                  {i > 0 ? <Divider style={{ backgroundColor: theme.colors.outlineVariant }} /> : null}
+                  <View style={styles.topicRow}>
+                    <Icon source={t.icon} size={20} color={enabled ? theme.colors.primary : theme.colors.onSurfaceVariant} />
+                    <View style={{ flex: 1 }}>
+                      <Text variant="titleSmall">{t.label}</Text>
+                      <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                        {t.detail}
+                      </Text>
+                    </View>
+                    <Switch
+                      value={enabled}
+                      onValueChange={() => onToggle(t.id)}
+                      disabled={!online}
+                      accessibilityLabel={`Avisos de ${t.label}`}
+                    />
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
 
         {on ? (
           <Button mode="outlined" icon="send-outline" onPress={onTest} disabled={busy || !online}>
@@ -121,13 +151,5 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   bubble: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  topics: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  topic: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: space.md,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-  },
+  topicRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
 });

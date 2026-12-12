@@ -17,6 +17,8 @@ import {
   updateTrip as updateTripService,
 } from '../services/tripService';
 import { toDate } from '../utils/dates';
+import { loadTripAudience, sendPush } from '../services/notificationService';
+import { memberJoinedMessages } from '../utils/notifications';
 import { computeBalances, simplifyDebts, totalSpentCents } from '../utils/settle';
 import { useAuth } from './AuthContext';
 
@@ -185,7 +187,13 @@ export function TripProvider({ children }) {
     async (code) => {
       const myIds = trips.map((t) => t.id);
       const id = await joinTripByCode(user, code, myIds);
-      if (!myIds.includes(id)) pendingTripRef.current = id;
+      if (!myIds.includes(id)) {
+        pendingTripRef.current = id;
+        // Aviso al resto del grupo (si falla, no importa: ya está adentro).
+        loadTripAudience(id)
+          .then((a) => a && sendPush(memberJoinedMessages({ trip: a.trip, uid: user.uid, name: user.displayName, membersById: a.membersById })))
+          .catch(() => {});
+      }
       selectTrip(id);
       return id;
     },

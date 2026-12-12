@@ -5,7 +5,7 @@ import { useTrip } from '../context/TripContext';
 import usePlanPayments from '../hooks/usePlanPayments';
 import usePlans from '../hooks/usePlans';
 import { syncReminders } from '../services/notificationService';
-import { reminderFor } from '../utils/notifications';
+import { isMuted, reminderFor } from '../utils/notifications';
 
 // Lee las cuotas de cada plan y avisa el resultado (un componente por plan, por los hooks).
 function PlanPayments({ tripId, planId, onPayments }) {
@@ -31,9 +31,13 @@ export default function CuotaReminders() {
   const mine = plans.filter((p) => (p.debtors || []).some((d) => d.uid === user.uid));
   const allLoaded = mine.every((p) => paymentsByPlan[p.id]);
 
+  // Si apagué "Cuotas" en Ajustes, no se programa ninguno (y se cancelan los que había).
+  const muted = isMuted(membersById[user.uid], 'cuotas');
   const wanted = useMemo(
     () =>
-      mine
+      muted
+        ? []
+        : mine
         .map((plan) =>
           reminderFor({
             trip: currentTrip,
@@ -46,7 +50,7 @@ export default function CuotaReminders() {
         )
         .filter(Boolean),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mine.map((p) => `${p.id}:${p.reminderDay}:${p.title}`).join(), paymentsByPlan, currentTrip, membersById, currency]
+    [muted, mine.map((p) => `${p.id}:${p.reminderDay}:${p.title}`).join(), paymentsByPlan, currentTrip, membersById, currency]
   );
   const key = JSON.stringify(wanted);
 

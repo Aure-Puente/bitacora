@@ -1,17 +1,26 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { Button, HelperText, SegmentedButtons, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Icon, Text, TextInput, useTheme } from 'react-native-paper';
+import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 
 import CollectionState from '../components/CollectionState';
-import EmptyState from '../components/EmptyState';
-import ScreenContainer from '../components/ScreenContainer';
+import ConfirmDialog from '../components/ConfirmDialog';
 import DayStrip from '../components/DayStrip';
+import EmptyState from '../components/EmptyState';
+import FormSection from '../components/FormSection';
+import Panel from '../components/Panel';
+import Pick, { PickRow } from '../components/Pick';
+import ScreenContainer from '../components/ScreenContainer';
+import SettingsRow from '../components/SettingsRow';
 import TimeField from '../components/TimeField';
 import { ACTIVITY_STATUS } from '../constants/activityStatus';
 import { useAuth } from '../context/AuthContext';
 import { useTrip } from '../context/TripContext';
 import useActivities from '../hooks/useActivities';
 import { deleteActivity, saveActivity } from '../services/activityService';
+import { sendPush } from '../services/notificationService';
+import { activityAddedMessages } from '../utils/notifications';
+import { radius, space } from '../theme/tokens';
 import { friendlyError } from '../utils/firebaseErrors';
 import { insertOrder, normalizeUrl, tripDays } from '../utils/itinerary';
 
@@ -46,7 +55,7 @@ export default function AgregarActividadScreen({ navigation, route }) {
 function ActivityForm({ navigation, params, existing, activities }) {
   const theme = useTheme();
   const { user } = useAuth();
-  const { currentTrip } = useTrip();
+  const { currentTrip, membersById } = useTrip();
 
   const [title, setTitle] = useState(existing ? existing.title : params.title || '');
   const [day, setDay] = useState((existing ? existing.day : params.day) || null);
@@ -56,7 +65,9 @@ function ActivityForm({ navigation, params, existing, activities }) {
   const [notes, setNotes] = useState(existing ? existing.notes : '');
   const [status, setStatus] = useState(existing ? existing.status : 'idea');
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null); // { field, text }
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const dayItems = useMemo(() => {
     const days = tripDays(currentTrip.departureAt, currentTrip.returnAt);
@@ -66,14 +77,14 @@ function ActivityForm({ navigation, params, existing, activities }) {
   }, [currentTrip.departureAt, currentTrip.returnAt, existing]);
 
   const onSave = async () => {
-    setError('');
+    setError(null);
     if (!title.trim()) {
-      setError('Poné un título (ej: Bodega Catena).');
+      setError({ field: 'title', text: 'Poné qué van a hacer (ej: Bodega Catena).' });
       return;
     }
     const url = normalizeUrl(mapsUrl);
     if (url === null) {
-      setError('El link de Maps no es válido. Dejalo vacío para buscar por el lugar.');
+      setError({ field: 'maps', text: 'El link de Maps no es válido. Dejalo vacío para buscar por el lugar.' });
       return;
     }
     // Se reubica solo si es nueva o si cambió de día u hora; si no, conserva el orden manual.
@@ -89,128 +100,184 @@ function ActivityForm({ navigation, params, existing, activities }) {
         { title, day, time, place, mapsUrl: url, notes, status, order, pollId: params.pollId },
         existing ? existing.id : undefined
       );
+      if (!existing) sendPush(activityAddedMessages({ trip: currentTrip, activity: { title: title.trim(), day, time }, authorId: user.uid, membersById }));
       navigation.goBack();
     } catch (e) {
-      setError(friendlyError(e));
+      setError({ field: null, text: friendlyError(e) });
       setSaving(false);
     }
   };
 
-  const onDelete = () => {
-    Alert.alert('Eliminar actividad', `¿Seguro que querés eliminar "${existing.title}"?`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Eliminar',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteActivity(currentTrip.id, existing.id);
-            navigation.goBack();
-          } catch (e) {
-            Alert.alert('Ups', friendlyError(e));
-          }
-        },
-      },
-    ]);
+  const onDelete = async () => {
+    setDeleting(true);
+    try {
+      await deleteActivity(currentTrip.id, existing.id);
+      setConfirmDelete(false);
+      navigation.goBack();
+    } catch (e) {
+      setDeleting(false);
+      setConfirmDelete(false);
+      Alert.alert('Ups', friendlyError(e));
+    }
+  };
+
+  const outline = { borderRadius: radius.md };
+  const clearError = () => {
+    if (error) setError(null);
   };
 
   return (
     <ScreenContainer
       footer={
-        <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} contentStyle={{ height: 52 }}>
-          {existing ? 'Guardar cambios' : 'Guardar'}
-        </Button>
+        <View style={{ gap: space.md }}>
+          {error ? (
+            <Animated.View
+              key={error.text}
+              entering={FadeInDown.duration(220)}
+              exiting={FadeOut.duration(150)}
+              accessibilityLiveRegion="polite"
+              style={[styles.errorCard, { backgroundColor: theme.colors.errorContainer }]}
+            >
+              <Icon source="alert-circle-outline" size={20} color={theme.colors.onErrorContainer} />
+              <Text variant="bodyMedium" style={{ flex: 1, color: theme.colors.onErrorContainer }}>
+                {error.text}
+              </Text>
+            </Animated.View>
+          ) : null}
+          <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} contentStyle={{ height: 52 }}>
+            {existing ? 'Guardar cambios' : day ? 'Guardar actividad' : 'Guardar idea'}
+          </Button>
+        </View>
       }
     >
-      <TextInput
-        label="¿Qué van a hacer?"
-        mode="outlined"
-        value={title}
-        onChangeText={setTitle}
-        placeholder="Ej: Almuerzo en la bodega"
-        maxLength={120}
-        style={styles.input}
-      />
-
-      <Text variant="titleSmall" style={styles.label}>
-        Día
-      </Text>
-      <View style={styles.days}>
-        <DayStrip
-          days={dayItems}
-          value={day || NO_DAY}
-          onChange={(v) => setDay(v === NO_DAY ? null : v)}
-          extra={[{ value: NO_DAY, label: 'Sin día', icon: 'lightbulb-outline' }]}
+      {/* Qué */}
+      <FormSection icon="map-marker-star-outline" title="Qué van a hacer" style={styles.first}>
+        <TextInput
+          label="Actividad"
+          mode="outlined"
+          value={title}
+          onChangeText={(t) => {
+            setTitle(t);
+            clearError();
+          }}
+          placeholder="Ej: Almuerzo en la bodega"
+          maxLength={120}
+          error={!!error && error.field === 'title'}
+          outlineStyle={outline}
         />
-      </View>
-      <TimeField label="Hora (opcional)" value={time} onChange={setTime} />
+        <PickRow edge={space.lg}>
+          {ACTIVITY_STATUS.map((s) => (
+            <Pick key={s.id} icon={s.icon} label={s.label} selected={status === s.id} onPress={() => setStatus(s.id)} />
+          ))}
+        </PickRow>
+      </FormSection>
 
-      <TextInput
-        label="Lugar (opcional)"
-        mode="outlined"
-        value={place}
-        onChangeText={setPlace}
-        placeholder="Ej: Parque General San Martín"
-        maxLength={200}
-        style={styles.input}
-      />
-      <TextInput
-        label="Link de Maps (opcional)"
-        mode="outlined"
-        value={mapsUrl}
-        onChangeText={setMapsUrl}
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="url"
-        maxLength={1000}
-      />
-      <HelperText type="info" visible>
-        Si no ponés un link, Maps busca por el texto del lugar.
-      </HelperText>
-      <TextInput
-        label="Notas (opcional)"
-        mode="outlined"
-        value={notes}
-        onChangeText={setNotes}
-        multiline
-        numberOfLines={4}
-        maxLength={2000}
-        style={styles.input}
-      />
+      {/* Cuándo */}
+      <FormSection
+        icon="calendar-clock"
+        title="Cuándo"
+        right={
+          !day ? (
+            <Text variant="labelMedium" style={{ color: theme.colors.secondary }}>
+              Queda como idea
+            </Text>
+          ) : null
+        }
+      >
+        <View style={styles.days}>
+          <DayStrip
+            days={dayItems}
+            value={day || NO_DAY}
+            onChange={(v) => setDay(v === NO_DAY ? null : v)}
+            extra={[{ value: NO_DAY, label: 'Sin día', icon: 'lightbulb-outline' }]}
+          />
+        </View>
+        <View style={styles.fields}>
+          <TimeField label="Hora (opcional)" value={time} onChange={setTime} />
+        </View>
+      </FormSection>
 
-      <Text variant="titleSmall" style={styles.label}>
-        Estado
-      </Text>
-      <SegmentedButtons
-        value={status}
-        onValueChange={setStatus}
-        buttons={ACTIVITY_STATUS.map((s) => ({ value: s.id, label: s.label }))}
-      />
+      {/* Dónde */}
+      <FormSection icon="map-marker-outline" title="Dónde">
+        <TextInput
+          label="Lugar (opcional)"
+          mode="outlined"
+          value={place}
+          onChangeText={setPlace}
+          placeholder="Ej: Parque General San Martín"
+          maxLength={200}
+          outlineStyle={outline}
+        />
+        <TextInput
+          label="Link de Maps (opcional)"
+          mode="outlined"
+          value={mapsUrl}
+          onChangeText={(t) => {
+            setMapsUrl(t);
+            clearError();
+          }}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          maxLength={1000}
+          error={!!error && error.field === 'maps'}
+          left={<TextInput.Icon icon="link-variant" />}
+          outlineStyle={outline}
+        />
+      </FormSection>
 
-      {error ? (
-        <HelperText type="error" visible>
-          {error}
-        </HelperText>
+      {/* Notas */}
+      <FormSection icon="note-text-outline" title="Notas">
+        <TextInput
+          mode="outlined"
+          value={notes}
+          onChangeText={setNotes}
+          placeholder="Horarios, precios, qué llevar…"
+          multiline
+          numberOfLines={4}
+          maxLength={2000}
+          outlineStyle={outline}
+        />
+      </FormSection>
+
+      {existing ? (
+        <Panel style={{ marginTop: space.xl }}>
+          <SettingsRow
+            icon="delete-outline"
+            title="Eliminar actividad"
+            description="Se borra para todos"
+            danger
+            last
+            onPress={saving ? undefined : () => setConfirmDelete(true)}
+          />
+        </Panel>
       ) : null}
 
       {existing ? (
-        <Button
-          mode="text"
-          textColor={theme.colors.error}
-          icon="delete-outline"
-          onPress={onDelete}
-          disabled={saving}
-          style={{ marginTop: 8 }}
-        >
-          Eliminar
-        </Button>
+        <ConfirmDialog
+          visible={confirmDelete}
+          title="¿Eliminar la actividad?"
+          message={`"${existing.title}" se borra para todo el grupo.`}
+          confirmLabel="Eliminar"
+          busy={deleting}
+          onConfirm={onDelete}
+          onDismiss={() => setConfirmDelete(false)}
+        />
       ) : null}
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  input: { marginBottom: 12 },
-  label: { marginTop: 16, marginBottom: 8 },
-  days: { marginHorizontal: -16, marginBottom: 8 },
+  first: { marginTop: space.sm },
+  days: { marginHorizontal: -space.lg, marginVertical: -space.sm },
+  fields: { marginBottom: -12 },
+  errorCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingVertical: space.md,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.md,
+  },
 });

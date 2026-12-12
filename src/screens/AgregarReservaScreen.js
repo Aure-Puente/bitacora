@@ -21,6 +21,8 @@ import { useTrip } from '../context/TripContext';
 import useBookings from '../hooks/useBookings';
 import useFiles from '../hooks/useFiles';
 import { deleteBooking, saveBooking } from '../services/bookingService';
+import { sendPush } from '../services/notificationService';
+import { bookingAddedMessages } from '../utils/notifications';
 import { radius, space } from '../theme/tokens';
 import { bookingDate } from '../utils/bookings';
 import { toDate } from '../utils/dates';
@@ -57,7 +59,7 @@ export default function AgregarReservaScreen({ navigation, route }) {
 function BookingForm({ navigation, existing }) {
   const theme = useTheme();
   const { user } = useAuth();
-  const { currentTrip } = useTrip();
+  const { currentTrip, membersById } = useTrip();
 
   const [type, setType] = useState(existing ? existing.type : 'vuelo');
   const [title, setTitle] = useState(existing ? existing.title : '');
@@ -117,6 +119,17 @@ function BookingForm({ navigation, existing }) {
         { type, title, code, day, time, address, mapsUrl: url, notes, flight, departure },
         existing ? existing.id : undefined
       );
+      if (!existing) {
+        sendPush(
+          bookingAddedMessages({
+            trip: currentTrip,
+            booking: { title: title.trim(), day, time },
+            typeLabel: bookingTypeById(type).label,
+            authorId: user.uid,
+            membersById,
+          })
+        );
+      }
       navigation.goBack();
     } catch (e) {
       setError(friendlyError(e));

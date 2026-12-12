@@ -256,15 +256,29 @@ service cloud.firestore {
         allow delete: if isMember(tripId) && canEdit(resource.data);
       }
 
-      // Tareas previas: las edita cualquier integrante
+      // Tareas previas: las edita cualquier integrante.
+      // Responsables: assigneeIds (lista, pueden ser varios) o, en las viejas, assigneeId (uno solo).
       match /tasks/{taskId} {
         function validTask(d) {
           return validText(d.title, 200) && d.done is bool
-            && (d.assigneeId == null || d.assigneeId in get(tripPath(tripId)).data.memberIds);
+            && d.get('assigneeIds', []) is list && d.get('assigneeIds', []).size() <= 20;
+        }
+        // Los responsables tienen que ser del viaje.
+        function validAssignees(d) {
+          let members = get(tripPath(tripId)).data.memberIds;
+          return members.hasAll(d.get('assigneeIds', []))
+            && (d.get('assigneeId', null) == null || d.assigneeId in members);
+        }
+        // Sin tocar los responsables (ej: marcarla hecha), aunque alguno ya haya salido del viaje.
+        function sameAssignees() {
+          return request.resource.data.get('assigneeIds', []) == resource.data.get('assigneeIds', [])
+            && request.resource.data.get('assigneeId', null) == resource.data.get('assigneeId', null);
         }
         allow read, delete: if isMember(tripId);
-        allow create: if isMember(tripId) && createdByMe() && validTask(request.resource.data);
-        allow update: if isMember(tripId) && sameCreator() && validTask(request.resource.data);
+        allow create: if isMember(tripId) && createdByMe()
+          && validTask(request.resource.data) && validAssignees(request.resource.data);
+        allow update: if isMember(tripId) && sameCreator() && validTask(request.resource.data)
+          && (sameAssignees() || validAssignees(request.resource.data));
       }
 
       // ----- Reservas y contactos (Etapa 2a): los edita cualquier integrante -----
@@ -302,7 +316,7 @@ service cloud.firestore {
           return validText(d.name, 120)
             && d.contentType in ['image/jpeg', 'application/pdf']
             && d.size is int && d.size > 0 && d.size <= 10 * 1024 * 1024
-            && d.kind in ['documento', 'ticket', 'album']
+            && d.kind in ['documento', 'ticket', 'album', 'diario']
             && (d.visibility == 'group' || (d.visibility == 'private' && d.kind == 'documento'))
             // La ruta tiene que ser la carpeta propia y coincidir con la visibilidad
             && d.path == fileBase(d) + (d.contentType == 'application/pdf' ? '.pdf' : '.jpg')
@@ -333,7 +347,30 @@ service cloud.firestore {
             && d.get('place', '') is string && d.get('place', '').size() <= 120
             && d.text is string && d.text.size() <= 2000
             && (d.photoFileId == null || d.photoFileId is string)
-            && (d.text.size() > 0 || d.photoFileId != null);
+            && validAudio(d)
+            && validVideo(d)
+            // Foto o video (no los dos), y el video ya trae su sonido (sin audio aparte).
+            && !(d.photoFileId != null && d.get('videoPath', null) != null)
+            && !(d.get('audioPath', null) != null && d.get('videoPath', null) != null)
+            && (d.text.size() > 0 || d.photoFileId != null
+                || d.get('audioPath', null) != null || d.get('videoPath', null) != null);
+        }
+        // Video opcional (hasta ~10 s) con su miniatura, en la carpeta del grupo de quien escribe.
+        function validVideo(d) {
+          return (d.get('videoPath', null) == null && d.get('videoThumbPath', null) == null
+                  && d.get('videoDuration', null) == null && d.get('videoAspect', null) == null)
+            || (d.videoPath is string
+                && d.videoPath.matches('trips/' + tripId + '/group/' + d.authorId + '/[A-Za-z0-9_]+[.]mp4')
+                && d.videoThumbPath == d.videoPath.replace('[.]mp4$', '_poster.jpg')
+                && d.videoDuration is number && d.videoDuration > 0 && d.videoDuration <= 11000
+                && d.videoAspect is number && d.videoAspect > 0.2 && d.videoAspect < 5);
+        }
+        // Audio opcional (hasta ~15 s): en la carpeta del grupo de quien escribe, con su duración en ms.
+        function validAudio(d) {
+          return (d.get('audioPath', null) == null && d.get('audioDuration', null) == null)
+            || (d.audioPath is string
+                && d.audioPath.matches('trips/' + tripId + '/group/' + d.authorId + '/[A-Za-z0-9_]+[.]m4a')
+                && d.audioDuration is number && d.audioDuration > 0 && d.audioDuration <= 16000);
         }
         // Me gusta / no me gusta: solo se toca la propia reacción, y vale 'like' o 'dislike' (o se saca).
         function validReaction() {
@@ -353,7 +390,8 @@ service cloud.firestore {
           validReaction()
           || (resource.data.authorId == request.auth.uid
               && request.resource.data.diff(resource.data).affectedKeys()
-                   .hasOnly(['day', 'time', 'place', 'text', 'photoFileId', 'updatedAt'])
+                   .hasOnly(['day', 'time', 'place', 'text', 'photoFileId', 'audioPath', 'audioDuration',
+                             'videoPath', 'videoThumbPath', 'videoDuration', 'videoAspect', 'updatedAt'])
               && validEntry(request.resource.data))
         );
         allow delete: if isMember(tripId) && resource.data.authorId == request.auth.uid;

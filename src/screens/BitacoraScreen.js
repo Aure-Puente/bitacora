@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Text, useTheme } from 'react-native-paper';
+import { useTheme } from 'react-native-paper';
 
 import StatusBarScrim, { useScrim } from '../components/StatusBarScrim';
+import DiaryHeroCard from '../components/DiaryHeroCard';
 import HubCard from '../components/HubCard';
-import MemberAvatar from '../components/MemberAvatar';
 import ScreenHeader from '../components/ScreenHeader';
 import StorageImage from '../components/StorageImage';
 import { useAuth } from '../context/AuthContext';
@@ -15,7 +15,7 @@ import useJournalComments from '../hooks/useJournalComments';
 import { gutter, radius, space } from '../theme/tokens';
 import { albumOf } from '../utils/files';
 import { formatDayRelative } from '../utils/itinerary';
-import { entryTime, sortEntries } from '../utils/journal';
+import { diaryPhotoIds, entryTime, formatClip, sortEntries } from '../utils/journal';
 
 // Pestaña Bitácora: el diario de viaje (lo principal) y el álbum de fotos del grupo.
 export default function BitacoraScreen({ navigation }) {
@@ -33,56 +33,44 @@ export default function BitacoraScreen({ navigation }) {
   const lastPhoto = last && last.photoFileId && files.files.find((f) => f.id === last.photoFileId);
   const author = last && membersById[last.authorId];
   const commentCount = Object.values(comments.byEntry).reduce((n, list) => n + list.length, 0);
-  const photos = albumOf(files.files);
+  const photos = albumOf(files.files, diaryPhotoIds(entries));
+  const dayCount = new Set(entries.map((e) => e.day)).size;
 
   return (
     <View style={{ flex: 1 }}>
     <ScrollView onScroll={scrim.onScroll} scrollEventThrottle={16} style={{ backgroundColor: theme.colors.background }} contentContainerStyle={styles.content}>
       <ScreenHeader title="Bitácora" subtitle="Lo que vamos viviendo, día por día" onTripPress={() => navigation.navigate('Viajes')} />
       <View style={styles.grid}>
-        <HubCard
-          wide
-          icon="map-marker-path"
-          title="Diario de viaje"
+        <DiaryHeroCard
           loading={journal.loading}
-          value={last ? null : 'Contá el viaje mientras pasa'}
-          detail={
+          stats={
             entries.length
-              ? `${entries.length} ${entries.length === 1 ? 'momento' : 'momentos'} · ${commentCount} ${
-                  commentCount === 1 ? 'comentario' : 'comentarios'
-                }`
-              : 'Una foto, dónde están y qué hacen. El grupo reacciona y comenta.'
+              ? [
+                  { value: dayCount, label: dayCount === 1 ? 'día contado' : 'días contados' },
+                  { value: entries.length, label: entries.length === 1 ? 'momento' : 'momentos' },
+                  { value: commentCount, label: commentCount === 1 ? 'comentario' : 'comentarios' },
+                ]
+              : null
+          }
+          last={
+            last
+              ? {
+                  photoPath: lastPhoto ? lastPhoto.thumbPath : last.videoThumbPath || null,
+                  author,
+                  meta: `${formatDayRelative(last.day, now)} · ${entryTime(last)}${last.place ? ` · ${last.place}` : ''}`,
+                  text:
+                    last.text ||
+                    (last.videoPath
+                      ? `Un video de ${formatClip(last.videoDuration)}`
+                      : last.audioPath
+                        ? `Un audio de ${formatClip(last.audioDuration)}`
+                        : ''),
+                }
+              : null
           }
           onPress={() => navigation.navigate('Diario')}
-        >
-          {last ? (
-            <View style={[styles.last, { borderColor: theme.colors.outlineVariant }]}>
-              {lastPhoto ? <StorageImage path={lastPhoto.thumbPath} style={styles.lastPhoto} /> : null}
-              <View style={styles.lastBody}>
-                <View style={styles.lastHead}>
-                  <MemberAvatar member={author} size={22} />
-                  <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant, flex: 1 }} numberOfLines={1}>
-                    {formatDayRelative(last.day, now)} · {entryTime(last)}
-                    {last.place ? ` · ${last.place}` : ''}
-                  </Text>
-                </View>
-                {last.text ? (
-                  <Text variant="bodyMedium" numberOfLines={2}>
-                    {last.text}
-                  </Text>
-                ) : null}
-              </View>
-            </View>
-          ) : null}
-          <Button
-            mode="contained-tonal"
-            icon="pencil"
-            onPress={() => navigation.navigate('EntradaDiario')}
-            style={styles.write}
-          >
-            Escribir
-          </Button>
-        </HubCard>
+          onWrite={() => navigation.navigate('EntradaDiario')}
+        />
 
         <HubCard
           wide
@@ -90,7 +78,7 @@ export default function BitacoraScreen({ navigation }) {
           title="Álbum"
           loading={files.loading}
           value={photos.length ? `${photos.length} ${photos.length === 1 ? 'foto' : 'fotos'}` : 'Todavía sin fotos'}
-          detail={currentTrip.albumUrl ? 'Con link a Drive o Google Photos' : 'Las fotos del diario también quedan acá'}
+          detail={currentTrip.albumUrl ? 'Con link a Drive o Google Photos' : 'Las mejores fotos del viaje, todas juntas'}
           onPress={() => navigation.navigate('Album')}
         >
           {photos.length ? (
@@ -111,11 +99,6 @@ export default function BitacoraScreen({ navigation }) {
 const styles = StyleSheet.create({
   content: { paddingBottom: space.xxl },
   grid: { gap: space.md, paddingHorizontal: gutter },
-  last: { flexDirection: 'row', gap: space.md, marginTop: space.md, paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth },
-  lastPhoto: { width: 72, height: 72, borderRadius: radius.sm },
-  lastBody: { flex: 1, gap: 4 },
-  lastHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  write: { alignSelf: 'flex-start', marginTop: space.md },
   thumbs: { flexDirection: 'row', gap: 6, marginTop: space.md },
   thumb: { flex: 1, aspectRatio: 1, borderRadius: radius.sm },
 });

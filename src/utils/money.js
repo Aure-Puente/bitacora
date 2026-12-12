@@ -9,6 +9,11 @@ export const CURRENCIES = [
 // Monedas para cargar un gasto (la del viaje sale de CURRENCIES).
 export const EXPENSE_CURRENCIES = ['ARS', 'USD', 'BRL', 'EUR', 'CLP', 'UYU'];
 
+// 'USD' -> 'US$'
+export function currencySymbol(currency) {
+  return SYMBOLS[currency] || currency || '$';
+}
+
 // 50000 -> "$ 50.000" | 1234.5 -> "$ 1.234,50"
 export function formatMoney(amount, currency = 'ARS') {
   const symbol = SYMBOLS[currency] || '$';

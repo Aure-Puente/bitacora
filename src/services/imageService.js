@@ -21,6 +21,30 @@ export async function takePhoto(options) {
   return fromAssets(await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1, ...options }));
 }
 
+// Graba un video corto en el momento (solo cámara, nada de la galería). Devuelve null si se canceló.
+// { uri, duration (ms), size, contentType, width, height }
+export async function recordVideo(maxSeconds) {
+  const permission = await ImagePicker.requestCameraPermissionsAsync();
+  if (!permission.granted) {
+    throw new Error('Para grabar videos, dale permiso de cámara a la app en los ajustes del celular.');
+  }
+  const result = await ImagePicker.launchCameraAsync({
+    mediaTypes: ['videos'],
+    videoMaxDuration: maxSeconds,
+    videoQuality: ImagePicker.UIImagePickerControllerQualityType.Medium,
+  });
+  if (result.canceled || !result.assets.length) return null;
+  const a = result.assets[0];
+  return {
+    uri: a.uri,
+    duration: a.duration || 0,
+    size: a.fileSize || sizeOf(a.uri),
+    contentType: a.mimeType || (a.uri.toLowerCase().endsWith('.mp4') ? 'video/mp4' : null),
+    width: a.width || 0,
+    height: a.height || 0,
+  };
+}
+
 export async function pickImages({ multiple = false, ...options } = {}) {
   return fromAssets(
     await ImagePicker.launchImageLibraryAsync({

@@ -45,7 +45,8 @@ export default function ScreenContainer({
           style={{
             paddingHorizontal: 16,
             paddingTop: 12,
-            paddingBottom: Math.max(insets.bottom, 12),
+            // Aire propio además de la barra del sistema, para que el botón no quede pegado abajo.
+            paddingBottom: insets.bottom + 16,
             backgroundColor: theme.colors.background,
             borderTopWidth: StyleSheet.hairlineWidth,
             borderTopColor: theme.colors.outlineVariant,

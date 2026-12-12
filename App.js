@@ -26,7 +26,7 @@ import { buildTheme } from './src/theme/theme';
 // Mantiene visible el splash nativo hasta que SplashScreen (JS) se monte.
 ExpoSplash.preventAutoHideAsync().catch(() => {});
 
-const SPLASH_MS = 2000; // duración mínima del splash
+const SPLASH_MS = 2300; // duración mínima del splash
 const SPLASH_MAX_MS = 8000; // tope por si Firebase no responde
 
 // Tema de React Navigation a partir del tema de Paper.
@@ -75,7 +75,7 @@ function Root() {
 
   const navTheme = useMemo(() => buildNavTheme(paperTheme), [paperTheme]);
 
-  if (!booted) return <SplashScreen />;
+  if (!booted) return <SplashScreen fontsReady={fontsReady} />;
   // Después de iniciar sesión, mientras se cargan los viajes
   if (user && loading) return <LoadingView />;
 

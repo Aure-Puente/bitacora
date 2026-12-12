@@ -2,9 +2,9 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 
-import { chunkMessages, planReminders, REMINDER_HOUR } from '../utils/notifications';
+import { chunkMessages, planReminders, planTripReminders, REMINDER_HOUR } from '../utils/notifications';
 import { db } from './firebase';
-import { arrayRemove, arrayUnion, collection, doc, getDocs, query, updateDoc, where } from './sdk/firestore';
+import { arrayRemove, arrayUnion, collection, doc, getDoc, getDocs, query, updateDoc, where } from './sdk/firestore';
 import { getSyncState, subscribeSync } from './syncService';
 
 // Avisos: push entre integrantes (los envía la app de quien hace el cambio, con el servicio de Expo)
@@ -29,11 +29,12 @@ export function setupNotifications() {
         ? Promise.all([
             Notifications.setNotificationChannelAsync('avisos', {
               name: 'Avisos del grupo',
-              description: 'Gastos nuevos y cuotas',
+              description: 'Gastos, saldos, cuotas, diario, álbum, plan y el viaje',
               importance: Notifications.AndroidImportance.HIGH,
             }),
             Notifications.setNotificationChannelAsync('recordatorios', {
-              name: 'Recordatorios de cuotas',
+              name: 'Recordatorios',
+              description: 'Cuenta regresiva, actividades, equipaje y cuotas',
               importance: Notifications.AndroidImportance.DEFAULT,
             }),
           ]).catch((e) => console.warn('Canales de avisos:', e))
@@ -137,6 +138,46 @@ export async function sendTestPush() {
       body: 'Los avisos funcionan en este celular.',
     },
   ]);
+}
+
+// Viaje e integrantes leídos en el momento (para avisar de un viaje que no es el abierto:
+// al sumarse, al salir o cuando termina de subir fotos).
+export async function loadTripAudience(tripId) {
+  const [tripSnap, membersSnap] = await Promise.all([
+    getDoc(doc(db, 'trips', tripId)),
+    getDocs(collection(db, 'trips', tripId, 'members')),
+  ]);
+  if (!tripSnap.exists()) return null;
+  const membersById = {};
+  membersSnap.docs.forEach((d) => {
+    membersById[d.id] = { id: d.id, ...d.data() };
+  });
+  return { trip: { id: tripSnap.id, ...tripSnap.data() }, membersById };
+}
+
+// Temas apagados: se guardan en mi ficha de cada viaje (como los tokens).
+export async function setMutedTopics(uid, topics) {
+  const trips = await getDocs(query(collection(db, 'trips'), where('memberIds', 'array-contains', uid)));
+  await Promise.all(trips.docs.map((t) => updateDoc(doc(db, 'trips', t.id, 'members', uid), { mutedTopics: topics })));
+}
+
+// --- Recordatorios del viaje (cuenta regresiva, actividades, equipaje) --------------
+
+export async function syncTripReminders(tripId, wanted) {
+  await setupNotifications();
+  if (!(await notificationsAllowed())) return;
+  const scheduled = (await Notifications.getAllScheduledNotificationsAsync()).map((n) => n.identifier);
+  const { schedule, cancel } = planTripReminders(tripId, wanted, scheduled);
+  await Promise.all(cancel.map((id) => Notifications.cancelScheduledNotificationAsync(id)));
+  await Promise.all(
+    schedule.map((r) =>
+      Notifications.scheduleNotificationAsync({
+        identifier: r.id,
+        content: { title: r.title, body: r.body, data: r.data },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, channelId: 'recordatorios', date: r.date },
+      })
+    )
+  );
 }
 
 // --- Recordatorios de cuotas --------------------------------------------------

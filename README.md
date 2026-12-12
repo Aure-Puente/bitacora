@@ -111,7 +111,7 @@ src/
                             FileRow, StorageImage, ZoomableImage, SourceDialog, AvatarPicker, MemberChip,
                             ConnectionBar, UpdateNotice, UnconfirmedExpenses,
                             SplitEditor, BudgetCard, BarList, DayColumns,
-                            NotificationsBridge, CuotaReminders, NotificationSettings, ...
+                            NotificationsBridge, CuotaReminders, TripReminders, NotificationSettings, ...
   constants/                categorías de gastos, estados de actividad, tipos de reserva, plantillas de equipaje
   hooks/                    useCountdown, usePlans, usePlanPayments (cuotas), useTripCollection,
                             useActivities, usePolls, useChecklist, useTasks, useBookings, useContacts,
@@ -141,11 +141,11 @@ tests/                      pruebas de src/utils con node
 - **Splash:** splash nativo (ícono sobre fondo crema/azul noche) + `SplashScreen` en JS. Dura **2 segundos** como mínimo (`SPLASH_MS` en `App.js`) y espera a que Firebase restaure la sesión.
 - **Viajes:** cada viaje tiene nombre, ícono, color, moneda, salida y regreso. Se invita con un **código de 6 caracteres** (Más → Ajustes → Código de invitación).
 - **Salir del viaje:** desde el ⋮ de la tarjeta en Mis viajes o en Más → Ajustes. No se puede salir con saldo distinto de cero ni con cuotas pendientes (como deudor o como quien cobra). Al salir dejás de ver el viaje; lo que cargaste queda con tu nombre, tus documentos "solo yo" se borran y, si organizabas, la organización pasa al primero que queda. Se vuelve a entrar con el código. Si sos la última persona, se borra todo el viaje (datos, archivos y código). Necesita conexión. No existe "borrar para todos".
-- **Pestañas:** Inicio · Plan · Bitácora · Dinero · Más. Plan abre Itinerario, Votaciones, Equipaje y Tareas; Bitácora abre el Diario de viaje y el Álbum; Dinero abre Gastos, Saldos, Cuotas y Gráficos; Más tiene tu perfil, Reservas, Documentos, Contactos, Ajustes, Cambiar de viaje y Cerrar sesión. En el código, `plans` y `planService` son los planes de **cuotas**; la pestaña Plan usa `activities`, `polls`, `checklistItems` y `tasks`.
+- **Pestañas:** Inicio · Dinero · Bitácora · Plan · Más. Plan abre Itinerario, Votaciones, Tareas y Reservas; Bitácora abre el Diario de viaje y el Álbum; Dinero abre Gastos, Saldos, Cuotas y Gráficos; Más tiene tu perfil, Documentos, Equipaje, Contactos, Ajustes, Cambiar de viaje y Cerrar sesión. En el código, `plans` y `planService` son los planes de **cuotas**; la pestaña Plan usa `activities`, `polls`, `checklistItems` y `tasks`.
 - **Inicio:** cuenta regresiva hasta el vuelo; durante el viaje muestra "Día X de Y"; después, un aviso para saldar cuentas. También la próxima actividad y el resumen de tareas.
 - **Itinerario:** un día por chip, de la salida al regreso. Las actividades se reordenan arrastrando la manija; las nuevas con hora se ubican solas. **Ideas** es la lista de deseos (actividades sin día) y "Asignar día" las pasa al itinerario. Si cambian las fechas del viaje, lo que quede afuera aparece en "Fuera de las fechas".
 - **Votaciones:** un voto por persona, que se puede cambiar hasta que quien la creó la cierra. Los votos se ven con nombre. La opción ganadora se puede llevar al itinerario (si hay empate, se elige).
-- **Equipaje:** lista compartida (la editan todos) y una personal por integrante: el grupo la ve, pero solo la cambia su dueño. Las plantillas están en `src/constants/packingTemplates.js` y no repiten lo que ya está.
+- **Equipaje:** lista compartida (la editan todos) y una personal por integrante: el grupo la ve, pero solo la cambia su dueño. Todo se carga a mano.
 - **Tareas:** con responsable opcional; cualquiera puede tildarlas.
 - **Reservas:** vuelos, alojamiento, excursiones, autos y otros, en orden cronológico; lo anterior a hoy va a "Ya pasaron". La hora es la local del lugar. Los vuelos suman aerolínea, número, terminal y puerta. El código se copia con un toque. La dirección se busca en Maps tal cual está escrita, sin agregarle el destino.
 - **Cuenta regresiva:** hay una sola. Al cargar un vuelo se puede marcar "Es el vuelo de salida": la cuenta usa su fecha y hora, y las sigue si el vuelo cambia. Lo puede marcar cualquier integrante. Editar la salida a mano (Más → Ajustes → Editar viaje) deja de seguirlo.
@@ -160,11 +160,18 @@ tests/                      pruebas de src/utils con node
 - **Otra moneda:** el gasto se convierte con una cotización manual (queda propuesta la última) y se guarda en la moneda del viaje, junto con el monto original.
 - **Presupuesto:** total del viaje, lo define cualquier integrante. Avisa al cruzar el 80 % y al pasarse.
 - **Gráficos:** por categoría, por persona (lo que le toca o lo que pagó) y por día. Son vistas comunes, sin librerías.
-- **Avisos:** gasto nuevo (a quienes participan, con lo que le toca a cada uno), cuota avisada (a quien cobra) y cuota confirmada (a quien pagó). Tocar el aviso abre esa sección.
+- **Avisos del grupo** (los manda la app de quien hace el cambio; lógica en `src/utils/notifications.js`):
+  - Gastos y saldos: gasto nuevo, editado o borrado (a quienes participan) y pago registrado en Saldos (a quien cobra, y a quien paga si lo registró otro).
+  - Cuotas: cuota avisada (a quien cobra) y confirmada (a quien pagó).
+  - Diario y álbum: entrada nueva, comentario y "X subió N fotos al álbum" (un aviso por tanda).
+  - Plan: votación abierta y cerrada, tarea asignada (solo a los encargados nuevos), actividad nueva en el itinerario y reserva nueva.
+  - El viaje: cambio de fechas, alguien se sumó o salió.
+- **Recordatorios en el celular** (`TripReminders` y `CuotaReminders`, se reprograman con la app abierta): cuenta regresiva (una semana antes, el día anterior a las 20 y 3 horas antes), cada actividad con día y hora (una hora antes), equipaje el día anterior a las 19 si te quedan cosas, y la cuota de cada mes.
+- Cada uno apaga temas en **Ajustes → Avisos** (`mutedTopics` en su ficha de cada viaje). Tocar un aviso abre esa sección.
 - **Recordatorio de cuotas:** el mismo día del mes para todos los que deben (lo elige quien cobra, 10 por defecto), a las 10. Lo programa cada celular, funciona sin señal y Android puede atrasarlo un poco.
 - **Resumen en PDF:** en Dinero → Gráficos. Totales, por persona, transferencias pendientes, por categoría y todos los gastos.
 - **Clima:** en Inicio, el del destino con [Open-Meteo](https://open-meteo.com/) (gratis para uso no comercial, hay que citarlo). Busca el lugar por "Ciudad, País"; muestra los días del viaje cuando ya hay pronóstico (hasta 16 días antes). Guarda la última respuesta para verla sin señal.
-- **Diario de viaje:** en Bitácora. Es un camino: cada día del viaje es una parada y cada entrada un momento (hora, lugar, foto y texto), en orden. Cualquiera escribe; cada uno edita y borra lo suyo. Todos pueden poner me gusta / no me gusta (uno por persona; tocar de nuevo lo saca) y comentar. Avisos: una entrada nueva le llega a todo el grupo; un comentario, al autor de la entrada y a quienes ya comentaron. Las reacciones no avisan. Un comentario lo borra quien lo escribió o el autor de la entrada (mantener apretado). Las fotos quedan también en el álbum.
+- **Diario de viaje:** en Bitácora. Es un camino: cada día del viaje es una parada y cada entrada un momento (hora, lugar y cualquier combinación de texto, foto o video, y audio), en orden. Foto o video, nunca los dos; con video no hay audio aparte (ya trae su sonido). El audio (m4a, hasta 15 s, con expo-audio) y el video (mp4, hasta 10 s, solo grabado en el momento, con expo-video) van en la carpeta del grupo de Storage; el video lleva una miniatura `_poster.jpg`. Los dos se bajan recién al tocar play. Cualquiera escribe; cada uno edita y borra lo suyo. Todos pueden poner me gusta / no me gusta (uno por persona; tocar de nuevo lo saca) y comentar. Avisos: una entrada nueva le llega a todo el grupo; un comentario, al autor de la entrada y a quienes ya comentaron. Las reacciones no avisan. Un comentario lo borra quien lo escribió o el autor de la entrada (mantener apretado). Las fotos del diario son aparte del álbum (`kind: 'diario'`) y no aparecen ahí; las viejas, subidas como 'album', se ocultan del álbum si alguna entrada las usa.
 - **El viaje en números:** datos curiosos (quién pagó más, el día más caro, comidas pagadas, fotos…). Aparece en Inicio al terminar el viaje y en Dinero → Gráficos.
 - **Tipografía:** Manrope (ver Diseño).
 - **Saldos:** saldo neto por persona y la lista **mínima de transferencias** para dejar todo en cero. "Marcar como pagado" registra el pago y recalcula. Todo se calcula en centavos para evitar errores de redondeo.
@@ -186,8 +193,8 @@ users/{uid}                        perfil básico
 tripCodes/{CÓDIGO}                 { tripId, ownerId }  (solo lectura exacta, no se puede listar)
 trips/{tripId}                     { name, destination, icon, theme{primary,accent}, currency,
                                      departureAt, returnAt, ownerId, memberIds[], code,
-                                     departureBookingId?, albumUrl?, budget? }
-  members/{uid}                    { displayName, email, color, photoURL, pushTokens[], leftAt? }
+                                     departureBookingId?, transport? (avion|auto|colectivo|tren|barco), albumUrl?, budget? }
+  members/{uid}                    { displayName, email, color, photoURL, pushTokens[], mutedTopics[]?, leftAt? }
                                      (leftAt = salió del viaje; la ficha queda para mostrar su nombre)
   expenses/{id}                    { description, amount, paidBy, splitBetween[], category, date,
                                      receiptId | null, writeId,
@@ -202,22 +209,25 @@ trips/{tripId}                     { name, destination, icon, theme{primary,acce
   polls/{id}                       { question, options[{id,text}], optionIds[], votes{uid: optionId},
                                      status: 'open' | 'closed', createdBy }
   checklistItems/{id}              { text, scope: 'shared' | 'personal', ownerId, done, doneBy, position }
-  tasks/{id}                       { title, assigneeId, done, doneBy }
+  tasks/{id}                       { title, assigneeIds[], done, doneBy }  (las viejas: assigneeId)
   bookings/{id}                    { type: 'vuelo' | 'alojamiento' | 'excursion' | 'auto' | 'otro', title, code,
                                      day: 'AAAA-MM-DD', time: 'HH:MM' | null, address, mapsUrl, notes,
                                      flight{airline, number, terminal, gate} | null }
   contacts/{id}                    { name, phone, note }
   journal/{id}                     { day, time: 'HH:MM' | null, place, text, photoFileId, authorId,
-                                     reactions: { uid: 'like' | 'dislike' } }
+                                     audioPath?, audioDuration? (ms), videoPath?, videoThumbPath?,
+                                     videoDuration? (ms), videoAspect?, reactions: { uid: 'like' | 'dislike' } }
   journalComments/{id}             { entryId, text, authorId, createdAt }
   files/{id}                       { name, contentType, size, width, height, path, thumbPath, ownerId, bookingId,
-                                     kind: 'documento' | 'ticket' | 'album', visibility: 'group' | 'private' }
+                                     kind: 'documento' | 'ticket' | 'album' | 'diario', visibility: 'group' | 'private' }
 ```
 
 ## Archivos (Storage)
 
 ```
-trips/{tripId}/group/{uid}/{fileId}.jpg | .pdf | _mini.jpg     los lee todo el viaje
+trips/{tripId}/group/{uid}/{fileId}.jpg | .pdf | _mini.jpg     los lee todo el viaje (jpg y pdf hasta 10 MB)
+trips/{tripId}/group/{uid}/{id}.m4a                    audio del diario (hasta 2 MB)
+trips/{tripId}/group/{uid}/{id}.mp4 | _poster.jpg      video del diario (hasta 50 MB) y su miniatura
 trips/{tripId}/private/{uid}/{fileId}.jpg | .pdf | _mini.jpg   los lee solo su dueño
 avatars/{uid}/{fecha}.jpg                                      fotos de perfil
 ```

@@ -1,7 +1,8 @@
 import React, { useLayoutEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
-import { IconButton, Text, TextInput, useTheme } from 'react-native-paper';
+import { Alert, Pressable, StyleSheet, TextInput as NativeInput, View } from 'react-native';
+import { Icon, IconButton, Text, useTheme } from 'react-native-paper';
 
+import ConfirmDialog from '../components/ConfirmDialog';
 import EmptyState from '../components/EmptyState';
 import JournalEntryCard from '../components/JournalEntryCard';
 import MemberAvatar from '../components/MemberAvatar';
@@ -14,7 +15,7 @@ import useJournal from '../hooks/useJournal';
 import useJournalComments from '../hooks/useJournalComments';
 import { addComment, deleteComment } from '../services/journalService';
 import { sendPush } from '../services/notificationService';
-import { space } from '../theme/tokens';
+import { radius, space } from '../theme/tokens';
 import { formatDate, formatTime } from '../utils/dates';
 import { friendlyError } from '../utils/firebaseErrors';
 import { formatDayLong } from '../utils/itinerary';
@@ -31,6 +32,8 @@ export default function DiarioEntradaScreen({ navigation, route }) {
   const { byEntry, loading: loadingComments } = useJournalComments(currentTrip.id);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [toDelete, setToDelete] = useState(null);
 
   const entry = entries.find((e) => e.id === route.params.entryId);
   const comments = (entry && byEntry[entry.id]) || [];
@@ -71,14 +74,7 @@ export default function DiarioEntradaScreen({ navigation, route }) {
   const onLongPress = (comment) => {
     // Borra quien lo escribió o quien escribió la entrada.
     if (comment.authorId !== user.uid && !mine) return;
-    Alert.alert('Borrar comentario', comment.authorId === user.uid ? '¿Querés borrar tu comentario?' : '¿Querés borrar este comentario?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Borrar',
-        style: 'destructive',
-        onPress: () => deleteComment(currentTrip.id, comment.id).catch((e) => Alert.alert('Ups', friendlyError(e))),
-      },
-    ]);
+    setToDelete(comment);
   };
 
   if (loading) {
@@ -99,47 +95,68 @@ export default function DiarioEntradaScreen({ navigation, route }) {
   return (
     <ScreenContainer
       footer={
-        <View style={styles.composer}>
-          <TextInput
-            mode="outlined"
+        <View
+          style={[
+            styles.composer,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: focused ? theme.colors.primary : theme.colors.outlineVariant,
+              borderWidth: focused ? 1.5 : 1,
+            },
+          ]}
+        >
+          <NativeInput
             placeholder="Escribí un comentario"
+            placeholderTextColor={theme.colors.outline}
+            selectionColor={theme.colors.primary}
             value={text}
             onChangeText={setText}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             multiline
             maxLength={1000}
-            dense
-            style={{ flex: 1, maxHeight: 120 }}
+            accessibilityLabel="Comentario"
+            style={[styles.input, theme.fonts.bodyLarge, { color: theme.colors.onSurface }]}
           />
-          <IconButton
-            icon="send"
-            mode="contained"
-            containerColor={theme.colors.primary}
-            iconColor={theme.colors.onPrimary}
+          <Pressable
             onPress={onSend}
             disabled={sending || !text.trim()}
+            accessibilityRole="button"
             accessibilityLabel="Enviar comentario"
-          />
+            style={[styles.send, { backgroundColor: text.trim() ? theme.colors.primary : theme.colors.surfaceVariant }]}
+          >
+            <Icon source="send" size={18} color={text.trim() ? theme.colors.onPrimary : theme.colors.outline} />
+          </Pressable>
         </View>
       }
     >
-      <Text variant="labelLarge" style={{ color: theme.colors.primary, marginBottom: space.sm }}>
-        {entryTime(entry)}
-      </Text>
       <JournalEntryCard
         entry={entry}
         photo={photo}
+        time={entryTime(entry)}
         commentCount={comments.length}
         onOpenPhoto={() => navigation.navigate('VerArchivo', { fileId: photo.id })}
       />
 
-      <Text variant="titleSmall" style={styles.title}>
-        {comments.length ? `Comentarios (${comments.length})` : 'Comentarios'}
-      </Text>
+      <View style={styles.title}>
+        <Icon source="comment-text-multiple-outline" size={18} color={theme.colors.onSurfaceVariant} />
+        <Text variant="titleSmall" style={{ flex: 1 }}>
+          Comentarios
+        </Text>
+        {comments.length ? (
+          <Text variant="labelMedium" style={{ color: theme.colors.outline }}>
+            {comments.length}
+          </Text>
+        ) : null}
+      </View>
       {loadingComments ? <Skeleton variant="list" count={2} padded={false} /> : null}
       {!loadingComments && !comments.length ? (
-        <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-          Nadie comentó todavía. ¡Sé el primero!
-        </Text>
+        <View style={[styles.noComments, { backgroundColor: theme.colors.surfaceVariant }]}>
+          <Icon source="comment-outline" size={18} color={theme.colors.onSurfaceVariant} />
+          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+            Nadie comentó todavía.
+          </Text>
+        </View>
       ) : null}
       {comments.map((c) => {
         const author = membersById[c.authorId];
@@ -160,14 +177,37 @@ export default function DiarioEntradaScreen({ navigation, route }) {
           </Pressable>
         );
       })}
+      <ConfirmDialog
+        visible={!!toDelete}
+        title="¿Borrar el comentario?"
+        message={toDelete ? `"${toDelete.text}"` : ''}
+        confirmLabel="Borrar"
+        onConfirm={() => {
+          deleteComment(currentTrip.id, toDelete.id).catch((e) => Alert.alert('Ups', friendlyError(e)));
+          setToDelete(null);
+        }}
+        onDismiss={() => setToDelete(null)}
+      />
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  title: { marginTop: space.xl, marginBottom: space.md },
+  title: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xl, marginBottom: space.md },
+  noComments: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.md },
   comment: { flexDirection: 'row', gap: space.sm, marginBottom: space.md },
-  bubble: { flex: 1, borderRadius: 16, borderTopLeftRadius: 4, borderWidth: StyleSheet.hairlineWidth, padding: space.md, gap: 2 },
+  bubble: { flex: 1, borderRadius: radius.md, borderTopLeftRadius: 4, borderWidth: StyleSheet.hairlineWidth, padding: space.md, gap: 2 },
   bubbleHead: { flexDirection: 'row', alignItems: 'center' },
-  composer: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  composer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: space.sm,
+    minHeight: 52,
+    paddingLeft: space.lg,
+    paddingRight: 6,
+    paddingVertical: 6,
+    borderRadius: 26,
+  },
+  input: { flex: 1, maxHeight: 120, paddingVertical: 8 },
+  send: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 });

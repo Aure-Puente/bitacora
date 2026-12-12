@@ -2,9 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  audioPath,
+  diaryPhotoIds,
+  MAX_VIDEO_SECONDS,
+  videoPaths,
+  videoProblem,
   commentsByEntry,
   entryTime,
+  formatClip,
   groupByDay,
+  hasContent,
+  MAX_AUDIO_SECONDS,
   nextReaction,
   nowTime,
   reactionSummary,
@@ -101,13 +109,15 @@ test('entrada nueva: avisa a todo el grupo menos a quien la escribió', () => {
   });
   assert.deepEqual(msgs.map((m) => m.to).sort(), ['B1', 'B2', 'C1']);
   assert.equal(msgs[0].title, 'Mendoza · Diario');
-  assert.equal(msgs[0].body, 'Ana escribió desde Playa Brava: Ahora en la playa');
+  assert.equal(msgs[0].body, 'Ana escribió una nueva entrada en el diario desde Playa Brava: Ahora en la playa');
   assert.deepEqual(msgs[0].data, { tripId: 't1', seccion: 'diario', entryId: 'e1' });
 });
 
-test('entrada solo con foto', () => {
+test('entrada sin texto (solo foto o solo audio)', () => {
   const [m] = journalEntryMessages({ trip, entry: { text: '', photoFileId: 'f' }, entryId: 'e', authorId: 'beto', membersById });
-  assert.equal(m.body, 'Beto escribió: Subió una foto.');
+  assert.equal(m.body, 'Beto escribió una nueva entrada en el diario. Entrá a verla.');
+  const [n] = journalEntryMessages({ trip, entry: { text: '', audioPath: 'x', place: 'Bar' }, entryId: 'e', authorId: 'beto', membersById });
+  assert.equal(n.body, 'Beto escribió una nueva entrada en el diario desde Bar. Entrá a verla.');
 });
 
 test('comentario: al autor de la entrada y a quienes ya comentaron, menos quien comenta', () => {
@@ -133,4 +143,33 @@ test('comentarios largos se recortan en el aviso', () => {
   });
   assert.ok(m.body.endsWith('…'));
   assert.ok(m.body.length < 130);
+});
+
+test('audio: duración corta, contenido mínimo y ruta en Storage', () => {
+  assert.equal(formatClip(12400), '0:12');
+  assert.equal(formatClip(15000), '0:15');
+  assert.equal(formatClip(0), '0:00');
+  assert.equal(formatClip(65000), '1:05');
+  assert.equal(hasContent({ text: '  ' }), false);
+  assert.equal(hasContent({ audio: 'a' }), true);
+  assert.equal(hasContent({ photo: 'p' }), true);
+  assert.equal(hasContent({ text: 'hola' }), true);
+  assert.equal(audioPath('t1', 'u1', 'abc'), 'trips/t1/group/u1/abc.m4a');
+  assert.equal(MAX_AUDIO_SECONDS, 15);
+});
+
+test('video: límites y rutas', () => {
+  assert.equal(MAX_VIDEO_SECONDS, 10);
+  assert.equal(videoProblem({ duration: 9800, size: 8e6, contentType: 'video/mp4' }), null);
+  assert.equal(videoProblem({ duration: 10900, size: 8e6, contentType: 'video/mp4' }), null);
+  assert.match(videoProblem({ duration: 14000, size: 8e6, contentType: 'video/mp4' }), /más de 10 segundos/);
+  assert.match(videoProblem({ duration: 9000, size: 60 * 1024 * 1024, contentType: 'video/mp4' }), /60 MB/);
+  assert.match(videoProblem({ duration: 9000, size: 1e6, contentType: 'video/3gpp' }), /formato/);
+  assert.deepEqual(videoPaths('t1', 'u1', 'v1'), { path: 'trips/t1/group/u1/v1.mp4', thumbPath: 'trips/t1/group/u1/v1_poster.jpg' });
+  assert.equal(hasContent({ video: { path: 'x' } }), true);
+});
+
+test('las fotos del diario no van al álbum', () => {
+  const ids = diaryPhotoIds([{ photoFileId: 'a' }, { photoFileId: null }, {}]);
+  assert.deepEqual([...ids], ['a']);
 });

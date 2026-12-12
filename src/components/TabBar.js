@@ -14,7 +14,7 @@ const TABS = {
   Plan: ['map', 'map-outline', 'Plan'],
   Bitacora: [null, null, 'Bitácora'], // la rosa de los vientos del logo (CompassRose)
   Dinero: ['wallet', 'wallet-outline', 'Dinero'],
-  Mas: ['dots-horizontal-circle', 'dots-horizontal-circle-outline', 'Más'],
+  Mas: ['menu', 'menu', 'Más'],
 };
 
 function TabButton({ route, focused, onPress, onLongPress }) {
@@ -38,10 +38,13 @@ function TabButton({ route, focused, onPress, onLongPress }) {
   const compass = route.name === 'Bitacora';
   useEffect(() => {
     if (!focused || !compass) return;
-    spin.value = -50;
-    spin.value = withSpring(0, { damping: 5, stiffness: 90 });
+    spin.value = -110;
+    spin.value = withSpring(0, { damping: 6, stiffness: 70 });
   }, [focused, compass, spin]);
-  const iconStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value}deg` }] }));
+  // La elegida crece apenas, para que se note cuál es.
+  const iconStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: 1 + grow.value * 0.06 }, { rotate: `${spin.value}deg` }],
+  }));
 
   const color = focused ? theme.colors.primary : theme.colors.onSurfaceVariant;
 
@@ -66,13 +69,13 @@ function TabButton({ route, focused, onPress, onLongPress }) {
           <Animated.View style={iconStyle}>
             {compass ? (
               <CompassRose
-                size={23}
+                size={30}
                 color={color}
                 north={focused ? theme.colors.secondary : null}
                 hole={focused ? theme.colors.primaryContainer : theme.colors.surface}
               />
             ) : (
-              <Icon source={focused ? active : inactive} size={24} color={color} />
+              <Icon source={focused ? active : inactive} size={26} color={color} />
             )}
           </Animated.View>
         </View>
@@ -132,6 +135,6 @@ const styles = StyleSheet.create({
   button: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 52 },
   content: { alignItems: 'center' },
   label: { marginTop: 4, fontSize: 11, lineHeight: 14 },
-  iconWrap: { width: 60, height: 32, alignItems: 'center', justifyContent: 'center' },
+  iconWrap: { width: 64, height: 36, alignItems: 'center', justifyContent: 'center' },
   pill: { ...StyleSheet.absoluteFillObject, borderRadius: radius.pill },
 });

@@ -107,3 +107,123 @@ test('resumen en PDF: datos y textos seguros', () => {
   assert.ok(html.includes('(US$ 20)'));
   assert.ok(html.includes('debe $ 13.455'));
 });
+
+import {
+  activityAddedMessages,
+  activityReminders,
+  albumMessages,
+  countdownReminders,
+  expenseDeletedMessages,
+  expenseEditedMessages,
+  memberJoinedMessages,
+  memberLeftMessages,
+  packingReminder,
+  planTripReminders,
+  settlementMessages,
+  taskAssignedMessages,
+  tripDatesMessages,
+} from '../src/utils/notifications.js';
+
+const mutedBeto = { ...membersById, beto: { ...membersById.beto, mutedTopics: ['gastos'] } };
+
+test('temas apagados: no le llega a quien apagó ese tema', () => {
+  const expense = { description: 'Cena', amount: 90, paidBy: 'ana', splitBetween: ['ana', 'beto', 'dani'] };
+  const out = expenseMessages({ trip, expense, expenseId: 'e1', authorId: 'ana', membersById: mutedBeto, currency: 'ARS' });
+  assert.deepEqual(out.map((m) => m.to), ['D1']);
+  // Otro tema sí le llega
+  assert.deepEqual(albumMessages({ trip, count: 2, authorId: 'ana', membersById: mutedBeto }).map((m) => m.to), ['B1', 'D1']);
+});
+
+test('gasto editado y borrado: a quienes participaban o participan', () => {
+  const before = { description: 'Cena', amount: 90, paidBy: 'ana', splitBetween: ['ana', 'beto', 'dani'] };
+  const after = { description: 'Cena', amount: 60, paidBy: 'ana', splitBetween: ['ana', 'beto'] };
+  const out = expenseEditedMessages({ trip, before, after, expenseId: 'e1', authorId: 'ana', membersById, currency: 'ARS' });
+  assert.deepEqual(out.map((m) => m.to), ['B1', 'D1']);
+  assert.equal(out[0].body, 'Ana editó "Cena": $ 60 · te toca $ 30');
+  assert.equal(out[1].body, 'Ana editó "Cena": $ 60 · ya no participás');
+  const del = expenseDeletedMessages({ trip, expense: before, authorId: 'beto', membersById, currency: 'ARS' });
+  assert.deepEqual(del.map((m) => m.to), ['A1', 'A2', 'D1']);
+  assert.equal(del[0].body, 'Beto borró el gasto "Cena" ($ 90).');
+});
+
+test('pago registrado: a quien cobra (y a quien paga si lo registró otro)', () => {
+  const own = settlementMessages({ trip, from: 'beto', to: 'ana', amountCents: 500000, authorId: 'beto', membersById, currency: 'ARS' });
+  assert.deepEqual(own.map((m) => m.to), ['A1', 'A2']);
+  assert.equal(own[0].body, 'Beto marcó que te pagó $ 5.000.');
+  const third = settlementMessages({ trip, from: 'beto', to: 'ana', amountCents: 500000, authorId: 'dani', membersById, currency: 'ARS' });
+  assert.deepEqual(third.map((m) => m.body), [
+    'Dani registró que Beto te pagó $ 5.000.',
+    'Dani registró que Beto te pagó $ 5.000.',
+    'Dani registró que le pagaste $ 5.000 a Ana.',
+  ]);
+});
+
+test('tarea: solo a los encargados nuevos, menos quien la guardó', () => {
+  const out = taskAssignedMessages({ trip, title: 'Comprar protector', before: ['beto'], after: ['beto', 'dani', 'ana'], authorId: 'ana', membersById });
+  assert.deepEqual(out.map((m) => m.to), ['D1']);
+  assert.equal(out[0].body, 'Ana te asignó una tarea: Comprar protector');
+  assert.equal(out[0].data.seccion, 'tareas');
+});
+
+test('itinerario, fechas, álbum y quién se suma o se va', () => {
+  const act = activityAddedMessages({ trip, activity: { title: 'Bodega', day: '2027-02-27', time: '10:00' }, authorId: 'ana', membersById });
+  assert.deepEqual(act.map((m) => m.to), ['B1', 'D1']);
+  assert.match(act[0].body, /^Ana sumó al itinerario: Bodega · .+ 10:00$/);
+  const same = tripDatesMessages({ trip, before: trip, after: { departureAt: trip.departureAt, returnAt: trip.returnAt }, authorId: 'ana', membersById });
+  assert.equal(same.length, 0);
+  const moved = tripDatesMessages({ trip, before: trip, after: { departureAt: new Date(2027, 1, 27, 8, 0), returnAt: trip.returnAt }, authorId: 'ana', membersById });
+  assert.equal(moved.length, 2);
+  assert.match(moved[0].body, /^Ana cambió las fechas: salen el 27 feb.* a las 08:00/);
+  assert.equal(albumMessages({ trip, count: 12, authorId: 'ana', membersById })[0].body, 'Ana subió 12 fotos al álbum.');
+  assert.equal(albumMessages({ trip, count: 1, authorId: 'ana', membersById })[0].body, 'Ana subió una foto al álbum.');
+  assert.equal(albumMessages({ trip, count: 0, authorId: 'ana', membersById }).length, 0);
+  assert.equal(memberJoinedMessages({ trip, uid: 'dani', name: 'Dani', membersById })[0].body, 'Dani se sumó al viaje.');
+  assert.deepEqual(memberLeftMessages({ trip, uid: 'dani', membersById }).map((m) => m.to), ['A1', 'A2', 'B1']);
+});
+
+test('cuenta regresiva: semana, día antes y 3 horas antes; solo las que no pasaron', () => {
+  const t = { id: 't1', name: 'Mendoza', departureAt: new Date(2027, 1, 26, 8, 0) };
+  const all = countdownReminders({ trip: t, transport: { id: 'auto', label: 'Auto' }, now: new Date(2027, 0, 1) });
+  assert.deepEqual(all.map((r) => r.id), ['viaje-t1-cuenta-semana', 'viaje-t1-cuenta-manana', 'viaje-t1-cuenta-hoy']);
+  assert.equal(all[1].body, 'Mañana salen en auto a las 08:00. ¡Último repaso del equipaje!');
+  assert.equal(all[2].date.getHours(), 5);
+  const late = countdownReminders({ trip: t, transport: null, now: new Date(2027, 1, 25, 21, 0) });
+  assert.deepEqual(late.map((r) => r.id), ['viaje-t1-cuenta-hoy']);
+  assert.equal(late[0].body, 'Hoy salen a las 08:00. ¡Buen viaje!');
+});
+
+test('actividades: una hora antes, sin las hechas ni las sin hora', () => {
+  const t = { id: 't1', name: 'Mendoza' };
+  const activities = [
+    { id: 'a1', title: 'Bodega', day: '2027-02-27', time: '10:30', place: 'Luján' },
+    { id: 'a2', title: 'Cena', day: '2027-02-27', time: '21:00', status: 'hecho' },
+    { id: 'a3', title: 'Idea suelta', day: null, time: null },
+    { id: 'a4', title: 'Ya pasó', day: '2027-01-01', time: '10:00' },
+  ];
+  const out = activityReminders({ trip: t, activities, now: new Date(2027, 1, 1) });
+  assert.equal(out.length, 1);
+  assert.equal(out[0].id, 'viaje-t1-actividad-a1');
+  assert.equal(out[0].title, 'En 1 hora: Bodega');
+  assert.equal(out[0].body, '10:30 hs · Luján');
+  assert.equal(out[0].date.getHours(), 9);
+  assert.equal(out[0].date.getMinutes(), 30);
+});
+
+test('equipaje: el día anterior si me quedan cosas (mías y compartidas)', () => {
+  const t = { id: 't1', name: 'Mendoza', departureAt: new Date(2027, 1, 26, 8, 0) };
+  const items = [
+    { scope: 'shared', done: false },
+    { scope: 'personal', ownerId: 'ana', done: false },
+    { scope: 'personal', ownerId: 'beto', done: false },
+    { scope: 'personal', ownerId: 'ana', done: true },
+  ];
+  const out = packingReminder({ trip: t, items, uid: 'ana', now: new Date(2027, 1, 1) });
+  assert.equal(out[0].body, 'Mañana salen y te quedan 2 cosas sin tildar.');
+  assert.equal(out[0].date.getDate(), 25);
+  assert.equal(packingReminder({ trip: t, items: [], uid: 'ana', now: new Date(2027, 1, 1) }).length, 0);
+});
+
+test('recordatorios del viaje: cancela solo los de ese viaje que ya no van', () => {
+  const { cancel } = planTripReminders('t1', [{ id: 'viaje-t1-cuenta-hoy' }], ['viaje-t1-cuenta-hoy', 'viaje-t1-actividad-x', 'viaje-t2-equipaje', 'cuota-t1-p1']);
+  assert.deepEqual(cancel, ['viaje-t1-actividad-x']);
+});

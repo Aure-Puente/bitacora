@@ -4,9 +4,10 @@ import { addDoc, deleteDoc, updateDoc } from './syncService';
 
 const taskRef = (tripId, id) => doc(db, 'trips', tripId, 'tasks', id);
 
-// Crea o edita una tarea. Si viene `id`, edita. assigneeId = null: sin responsable.
-export async function saveTask(tripId, user, { title, assigneeId }, id) {
-  const data = { title: title.trim(), assigneeId: assigneeId || null, updatedAt: serverTimestamp() };
+// Crea o edita una tarea. Si viene `id`, edita. assigneeIds: quiénes se encargan ([] = nadie).
+// assigneeId (uno solo) queda en null: era el formato viejo.
+export async function saveTask(tripId, user, { title, assigneeIds }, id) {
+  const data = { title: title.trim(), assigneeIds: assigneeIds || [], assigneeId: null, updatedAt: serverTimestamp() };
   if (id) {
     await updateDoc(taskRef(tripId, id), data);
     return id;

@@ -9,7 +9,18 @@ import { navigationRef } from '../navigation/navigationRef';
 import { registerDevice, setupNotifications } from '../services/notificationService';
 
 // Sección del aviso -> pantalla que se abre.
-const SCREENS = { gastos: 'Gastos', cuotas: 'Cuotas', saldos: 'Saldos', diario: 'Diario' };
+const SCREENS = {
+  gastos: 'Gastos',
+  cuotas: 'Cuotas',
+  saldos: 'Saldos',
+  diario: 'Diario',
+  votaciones: 'Votaciones',
+  tareas: 'Tareas',
+  itinerario: 'Itinerario',
+  reservas: 'ListaReservas',
+  album: 'Album',
+  equipaje: 'Equipaje',
+};
 
 // Registra este celular para recibir avisos y, al tocar uno, abre el viaje y la sección.
 export default function NotificationsBridge({ navReady }) {

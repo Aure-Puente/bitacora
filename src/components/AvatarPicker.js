@@ -35,7 +35,19 @@ export default function AvatarPicker({ member, size = 112, busy = false, onChang
         accessibilityLabel={member.photoURL ? 'Cambiar foto de perfil' : 'Agregar foto de perfil'}
         style={{ width: size, height: size, alignSelf: 'center' }}
       >
-        <MemberAvatar member={member} size={size} />
+        {member.photoURL || (member.displayName || '').trim() ? (
+          <MemberAvatar member={member} size={size} />
+        ) : (
+          // Todavía sin foto ni nombre: un lugar vacío en vez de un "?".
+          <View
+            style={[
+              styles.empty,
+              { width: size, height: size, borderRadius: size / 2, borderColor: theme.colors.primary, backgroundColor: theme.colors.primaryContainer },
+            ]}
+          >
+            <Icon source="account-outline" size={size * 0.46} color={theme.colors.primary} />
+          </View>
+        )}
         <View
           style={[
             styles.badge,
@@ -65,6 +77,7 @@ export default function AvatarPicker({ member, size = 112, busy = false, onChang
 }
 
 const styles = StyleSheet.create({
+  empty: { borderWidth: 2, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
   badge: {
     position: 'absolute',
     right: 0,

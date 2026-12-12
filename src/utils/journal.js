@@ -71,3 +71,48 @@ export function entryTime(entry) {
 export function nowTime(now = new Date()) {
   return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 }
+
+// --- Audio de las entradas ---------------------------------------------------
+export const MAX_AUDIO_SECONDS = 15;
+
+// 12400 ms -> "0:12"
+export function formatClip(ms) {
+  const total = Math.max(0, Math.round((ms || 0) / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+// Una entrada vale si tiene al menos algo: texto, foto, video o audio.
+export function hasContent({ text, photo, audio, video }) {
+  return !!(String(text || '').trim() || photo || audio || video);
+}
+
+// Ids de las fotos que usa el diario (para no mostrarlas en el álbum).
+export function diaryPhotoIds(entries) {
+  return new Set(entries.map((e) => e.photoFileId).filter(Boolean));
+}
+
+// --- Video de las entradas ---------------------------------------------------
+export const MAX_VIDEO_SECONDS = 10;
+export const MAX_VIDEO_MB = 50;
+
+// Revisa el video recién grabado. Devuelve el texto del problema o null si está bien.
+// duration en ms, size en bytes.
+export function videoProblem({ duration, size, contentType }) {
+  if (contentType && contentType !== 'video/mp4') return 'Ese formato de video no se puede subir. Probá grabarlo de nuevo.';
+  if (duration && duration > (MAX_VIDEO_SECONDS + 1) * 1000) return `El video dura más de ${MAX_VIDEO_SECONDS} segundos. Grabalo de nuevo, más cortito.`;
+  if (size && size > MAX_VIDEO_MB * 1024 * 1024) {
+    return `El video quedó muy pesado (${Math.round(size / 1024 / 1024)} MB). Probá grabarlo de nuevo en menor calidad.`;
+  }
+  return null;
+}
+
+// Dónde van el video y su miniatura en Storage.
+export function videoPaths(tripId, uid, id) {
+  const base = `trips/${tripId}/group/${uid}/${id}`;
+  return { path: `${base}.mp4`, thumbPath: `${base}_poster.jpg` };
+}
+
+// Dónde va el audio en Storage: en la carpeta del grupo de quien lo graba.
+export function audioPath(tripId, uid, id) {
+  return `trips/${tripId}/group/${uid}/${id}.m4a`;
+}

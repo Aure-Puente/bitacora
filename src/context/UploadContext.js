@@ -1,7 +1,18 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 
 import { uploadFile } from '../services/fileService';
+import { loadTripAudience, sendPush } from '../services/notificationService';
 import { friendlyError } from '../utils/firebaseErrors';
+import { albumMessages } from '../utils/notifications';
+
+// Al terminar la tanda, un solo aviso por viaje: "Ana subió 12 fotos al álbum".
+function announceAlbum(counts) {
+  Object.values(counts).forEach(({ tripId, uid, count }) => {
+    loadTripAudience(tripId)
+      .then((a) => a && sendPush(albumMessages({ trip: a.trip, count, authorId: uid, membersById: a.membersById })))
+      .catch(() => {});
+  });
+}
 
 const UploadContext = createContext(null);
 const IDLE = { tripId: null, total: 0, done: 0, failed: 0, progress: 0, lastError: '' };
@@ -11,6 +22,7 @@ export function UploadProvider({ children }) {
   const [state, setState] = useState(IDLE);
   const queue = useRef([]);
   const working = useRef(false);
+  const albumCounts = useRef({}); // fotos del álbum que subieron bien en esta tanda, por viaje
 
   const work = useCallback(async () => {
     if (working.current) return;
@@ -21,6 +33,11 @@ export function UploadProvider({ children }) {
         // De a una: no satura la memoria ni la conexión.
         // eslint-disable-next-line no-await-in-loop
         await uploadFile(tripId, user, picked, options, (progress) => setState((s) => ({ ...s, progress })));
+        if (options && options.kind === 'album') {
+          const key = `${tripId}|${user.uid}`;
+          const prev = albumCounts.current[key] || { tripId, uid: user.uid, count: 0 };
+          albumCounts.current[key] = { ...prev, count: prev.count + 1 };
+        }
       } catch (e) {
         console.warn('No se pudo subir una foto:', e);
         setState((s) => ({ ...s, failed: s.failed + 1, lastError: friendlyError(e) }));
@@ -28,6 +45,8 @@ export function UploadProvider({ children }) {
       setState((s) => ({ ...s, done: s.done + 1, progress: 0 }));
     }
     working.current = false;
+    announceAlbum(albumCounts.current);
+    albumCounts.current = {};
   }, []);
 
   const enqueue = useCallback(

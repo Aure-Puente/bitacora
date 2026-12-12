@@ -1,15 +1,19 @@
 import React, { useState } from 'react';
-import { Platform, View } from 'react-native';
-import { Button, Text, useTheme } from 'react-native-paper';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Icon, Text, useTheme } from 'react-native-paper';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 
+import { radius, space } from '../theme/tokens';
 import { formatDateTimeLong, formatLongDate } from '../utils/dates';
 
 // Campo de fecha (mode="date") o fecha y hora (mode="datetime"). Funciona en Android e iOS.
 export default function DateTimeField({ label, value, onChange, mode = 'datetime' }) {
   const theme = useTheme();
   const [showIOS, setShowIOS] = useState(false);
-  const text = mode === 'date' ? formatLongDate(value) : formatDateTimeLong(value);
+  const full = mode === 'date' ? formatLongDate(value) : formatDateTimeLong(value);
+  // Si es de este año, sin el año (así entra en una línea).
+  const year = value && value.getFullYear ? value.getFullYear() : null;
+  const text = year === new Date().getFullYear() ? full.split(` de ${year}`).join('') : full;
 
   const openAndroid = () => {
     DateTimePickerAndroid.open({
@@ -43,21 +47,27 @@ export default function DateTimeField({ label, value, onChange, mode = 'datetime
   };
 
   return (
-    <View style={{ marginBottom: 12 }}>
+    <View style={label ? { marginBottom: 12 } : null}>
       {label ? (
         <Text variant="labelLarge" style={{ marginBottom: 6, color: theme.colors.onSurfaceVariant }}>
           {label}
         </Text>
       ) : null}
-      <Button
-        mode="outlined"
-        icon={mode === 'date' ? 'calendar' : 'calendar-clock'}
+      <Pressable
         onPress={onPress}
-        contentStyle={{ justifyContent: 'flex-start', paddingVertical: 4 }}
-        style={{ alignSelf: 'stretch' }}
+        accessibilityRole="button"
+        accessibilityLabel={`${label || 'Fecha'}: ${text}. Cambiar`}
+        style={({ pressed }) => [
+          styles.field,
+          { borderColor: theme.colors.outline, backgroundColor: pressed ? theme.colors.surfaceVariant : 'transparent' },
+        ]}
       >
-        {text}
-      </Button>
+        <Icon source={mode === 'date' ? 'calendar-month-outline' : 'calendar-clock'} size={20} color={theme.colors.primary} />
+        <Text variant="bodyLarge" style={{ flex: 1 }} numberOfLines={1}>
+          {text}
+        </Text>
+        <Icon source="chevron-down" size={20} color={theme.colors.onSurfaceVariant} />
+      </Pressable>
       {Platform.OS === 'ios' && showIOS ? (
         <DateTimePicker
           value={value}
@@ -72,3 +82,15 @@ export default function DateTimeField({ label, value, onChange, mode = 'datetime
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  field: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    height: 52,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+});

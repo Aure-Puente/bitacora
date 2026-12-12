@@ -5,6 +5,8 @@ import { ActivityIndicator, Button, Icon, Modal, Portal, Text, useTheme } from '
 import { useAuth } from '../context/AuthContext';
 import { useTrip } from '../context/TripContext';
 import { checkLeave, leaveTrip } from '../services/leaveService';
+import { loadTripAudience, sendPush } from '../services/notificationService';
+import { memberLeftMessages } from '../utils/notifications';
 import { fonts } from '../theme/fonts';
 import { radius, space } from '../theme/tokens';
 import { friendlyError } from '../utils/firebaseErrors';
@@ -47,7 +49,10 @@ export function useLeaveTrip({ onLeft } = {}) {
     setStep('leaving');
     try {
       const wasCurrent = trip.id === currentTripId;
+      // Se lee el grupo antes de salir: después ya no se puede.
+      const audience = await loadTripAudience(trip.id).catch(() => null);
       await leaveTrip(trip, user.uid);
+      if (audience) sendPush(memberLeftMessages({ trip: audience.trip, uid: user.uid, membersById: audience.membersById }));
       close();
       // Primero se sale de la pantalla (puede depender del viaje) y después se olvida el viaje abierto.
       if (onLeft) onLeft(trip, wasCurrent);

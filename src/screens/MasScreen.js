@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Icon, Text, useTheme } from 'react-native-paper';
+import { Icon, ProgressBar, Text, useTheme } from 'react-native-paper';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import StatusBarScrim, { useScrim } from '../components/StatusBarScrim';
@@ -10,19 +10,17 @@ import MemberAvatar from '../components/MemberAvatar';
 import Panel from '../components/Panel';
 import ScreenHeader from '../components/ScreenHeader';
 import SettingsRow from '../components/SettingsRow';
-import TripIcon from '../components/TripIcon';
-import { bookingTypeById } from '../constants/bookingTypes';
 import { useAuth } from '../context/AuthContext';
 import { useTrip } from '../context/TripContext';
-import useBookings from '../hooks/useBookings';
+import useChecklist from '../hooks/useChecklist';
 import useContacts from '../hooks/useContacts';
 import useFiles from '../hooks/useFiles';
 import { gutter, radius, space } from '../theme/tokens';
-import { splitBookings } from '../utils/bookings';
+import { tripIconOf } from '../theme/tripThemes';
+import { itemsOfList, progressOf } from '../utils/checklist';
 import { documentsOf } from '../utils/files';
-import { dayKey } from '../utils/itinerary';
 
-// Pestaña Más: mi perfil, los papeles del viaje (reservas, documentos, contactos) y la app.
+// Pestaña Más: mi perfil, lo del viaje (documentos, equipaje, contactos) y la app.
 
 export default function MasScreen({ navigation }) {
   const theme = useTheme();
@@ -30,13 +28,12 @@ export default function MasScreen({ navigation }) {
   const { user, displayName } = useAuth();
   const { currentTrip, members } = useTrip();
   const [askLogout, logoutDialog] = useLogout();
-  const bookings = useBookings(currentTrip.id);
+  const checklist = useChecklist(currentTrip.id);
   const contacts = useContacts(currentTrip.id);
   const files = useFiles(currentTrip.id, user.uid);
 
-  const now = new Date();
-  const { upcoming } = useMemo(() => splitBookings(bookings.bookings, dayKey(now)), [bookings.bookings]); // eslint-disable-line react-hooks/exhaustive-deps
-  const next = upcoming.length ? upcoming[0].items[0] : null;
+  const mine = progressOf(itemsOfList(checklist.items, user.uid));
+  const shared = progressOf(itemsOfList(checklist.items, 'shared'));
   const docs = documentsOf(files.files);
   const me = members.find((m) => (m.uid || m.id) === user.uid);
 
@@ -79,7 +76,8 @@ export default function MasScreen({ navigation }) {
             </View>
             <View style={styles.profileTrip}>
               <View style={[StyleSheet.absoluteFill, styles.glass, { backgroundColor: onHero, borderRadius: radius.pill }]} />
-              <TripIcon trip={currentTrip} size={22} />
+              {/* Sin el color del viaje: el ícono va en blanco, como en Inicio */}
+              <Icon source={tripIconOf(currentTrip)} size={18} color={onHero} />
               <Text variant="labelLarge" style={{ color: onHero }} numberOfLines={1}>
                 {currentTrip.name}
               </Text>
@@ -97,28 +95,33 @@ export default function MasScreen({ navigation }) {
         <View style={styles.grid}>
           <HubCard
             wide
-            icon={next ? bookingTypeById(next.type).icon : 'ticket-confirmation-outline'}
-            title={next ? 'Próxima reserva' : 'Reservas'}
-            loading={bookings.loading}
-            value={next ? next.title : bookings.bookings.length ? 'Ya pasaron todas' : 'Sin reservas'}
-            onPress={() => navigation.navigate('ListaReservas')}
-          />
-          <HubCard
             icon="file-document-outline"
             title="Documentos"
             loading={files.loading}
             value={docs.length ? `${docs.length} ${docs.length === 1 ? 'archivo' : 'archivos'}` : 'Sin archivos'}
+            detail={docs.length ? `Último: ${docs[0].name}` : 'Pasajes, reservas, seguros y DNI a mano'}
             onPress={() => navigation.navigate('Documentos')}
           />
+          <HubCard
+            icon="bag-suitcase-outline"
+            title="Equipaje"
+            loading={checklist.loading}
+            value={mine.total ? `${mine.done} de ${mine.total}` : 'Sin armar'}
+            detail={packingDetail(mine, shared)}
+            onPress={() => navigation.navigate('Equipaje')}
+          >
+            {mine.total ? <ProgressBar progress={mine.ratio} style={styles.bar} /> : null}
+          </HubCard>
           <HubCard
             icon="phone-outline"
             title="Contactos"
             loading={contacts.loading}
             value={
               contacts.contacts.length
-                ? `${contacts.contacts.length} ${contacts.contacts.length === 1 ? 'cargado' : 'cargados'}`
+                ? `${contacts.contacts.length} ${contacts.contacts.length === 1 ? 'contacto' : 'contactos'}`
                 : 'Sin contactos'
             }
+            detail={contactsDetail(contacts.contacts)}
             onPress={() => navigation.navigate('Contactos')}
           />
         </View>
@@ -172,4 +175,23 @@ const styles = StyleSheet.create({
   },
   title: { marginTop: space.xl, marginBottom: space.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  bar: { height: 6, borderRadius: 3, marginTop: space.sm },
 });
+
+// Línea chica de Equipaje: cuánto me falta y, si hay, cómo va la lista compartida.
+function packingDetail(mine, shared) {
+  const own = !mine.total
+    ? 'Armá tu lista para no olvidarte nada'
+    : mine.done === mine.total
+      ? 'Tu valija está lista'
+      : `Te ${mine.total - mine.done === 1 ? 'falta 1' : `faltan ${mine.total - mine.done}`}`;
+  return shared.total ? `${own} · Compartido ${shared.done}/${shared.total}` : own;
+}
+
+// Línea chica de Contactos: los primeros nombres, o qué conviene cargar.
+function contactsDetail(list) {
+  if (!list.length) return 'Hotel, remís, emergencias';
+  const names = list.slice(0, 2).map((c) => c.name);
+  const rest = list.length - names.length;
+  return rest > 0 ? `${names.join(', ')} y ${rest} más` : names.join(' y ');
+}

@@ -1,12 +1,73 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Divider, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from 'react-native-reanimated';
 
 import CompassMark from '../components/CompassMark';
+import FormError from '../components/FormError';
 import { isFirebaseConfigured } from '../config/firebaseConfig';
 import { useAuth } from '../context/AuthContext';
 import { heading } from '../theme/fonts';
+import { radius, space } from '../theme/tokens';
 import { friendlyError } from '../utils/firebaseErrors';
+import { SPLASH_ROSE_SIZE } from './SplashScreen';
+
+const ROSE = 120;
+const START_SCALE = SPLASH_ROSE_SIZE / ROSE;
+const ease = Easing.inOut(Easing.cubic);
+// Diferencia entre dónde está el nombre en el splash y dónde queda acá (medido desde el centro de la rosa).
+const WORDS_GAP = SPLASH_ROSE_SIZE / 2 + 28 - (ROSE / 2 + space.lg);
+
+// Entrada desde el splash: la rosa arranca donde la dejó el splash (centro de la pantalla y más grande),
+// sube y se achica hasta su lugar, y el formulario aparece desde abajo. Parece una sola animación.
+function useIntro() {
+  const reduced = useReducedMotion();
+  const box = useRef({ screen: 0, logo: null });
+  const offset = useSharedValue(0); // distancia del lugar final al centro de la pantalla
+  const t = useSharedValue(0); // 0 = como en el splash, 1 = en su lugar
+  const form = useSharedValue(0);
+  const ready = useSharedValue(0);
+
+  const start = () => {
+    const { screen, logo } = box.current;
+    if (!screen || !logo || ready.value) return;
+    offset.value = reduced ? 0 : screen / 2 - (logo.y + ROSE / 2);
+    ready.value = 1;
+    t.value = reduced ? 1 : withDelay(120, withTiming(1, { duration: 700, easing: ease }));
+    form.value = reduced ? 1 : withDelay(420, withTiming(1, { duration: 520, easing: Easing.out(Easing.cubic) }));
+  };
+
+  const onScreenLayout = (e) => {
+    box.current.screen = e.nativeEvent.layout.height;
+    start();
+  };
+  const onLogoLayout = (e) => {
+    box.current.logo = e.nativeEvent.layout;
+    start();
+  };
+
+  const roseStyle = useAnimatedStyle(() => ({
+    opacity: ready.value,
+    transform: [{ translateY: offset.value * (1 - t.value) }, { scale: START_SCALE + (1 - START_SCALE) * t.value }],
+  }));
+  // El nombre arranca a la misma distancia de la rosa que en el splash.
+  const wordsStyle = useAnimatedStyle(() => ({
+    opacity: ready.value,
+    transform: [{ translateY: (offset.value + WORDS_GAP) * (1 - t.value) }],
+  }));
+  const formStyle = useAnimatedStyle(() => ({
+    opacity: form.value,
+    transform: [{ translateY: (1 - form.value) * 28 }],
+  }));
+  return { onScreenLayout, onLogoLayout, roseStyle, wordsStyle, formStyle };
+}
 
 
 export default function LoginScreen({ navigation }) {
@@ -20,6 +81,7 @@ export default function LoginScreen({ navigation }) {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
+  const intro = useIntro();
 
   const onLogin = async () => {
     setError('');
@@ -71,14 +133,26 @@ export default function LoginScreen({ navigation }) {
       style={{ flex: 1, backgroundColor: theme.colors.background }}
       behavior="padding"
     >
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.logo}>
-          <CompassMark size={96} />
-        </View>
-        <Text style={[styles.title, { color: theme.colors.primary }]}>Bitácora</Text>
-        <Text variant="bodyMedium" style={[styles.subtitle, { color: theme.colors.onSurfaceVariant }]}>
-          Tu diario de viaje compartido
-        </Text>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        onLayout={intro.onScreenLayout}
+      >
+        <Animated.View style={[styles.logo, intro.roseStyle]} onLayout={intro.onLogoLayout}>
+          <CompassMark size={ROSE} />
+        </Animated.View>
+        <Animated.View style={[styles.words, intro.wordsStyle]}>
+          <Text style={[styles.title, { color: theme.colors.onSurface }]}>Bitácora</Text>
+          <View style={styles.subRow}>
+            <View style={[styles.dash, { backgroundColor: theme.colors.secondary }]} />
+            <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+              Viajes en grupo
+            </Text>
+            <View style={[styles.dash, { backgroundColor: theme.colors.secondary }]} />
+          </View>
+        </Animated.View>
+
+        <Animated.View style={intro.formStyle}>
 
         {!isFirebaseConfigured ? (
           <HelperText type="error" visible style={styles.warning}>
@@ -113,11 +187,14 @@ export default function LoginScreen({ navigation }) {
           }
           style={styles.input}
         />
+        <Button mode="text" compact onPress={onForgot} style={styles.forgot}>
+          ¿Olvidaste tu contraseña?
+        </Button>
 
         {error ? (
-          <HelperText type="error" visible>
-            {error}
-          </HelperText>
+          <View style={styles.message}>
+            <FormError text={error} />
+          </View>
         ) : null}
         {info ? (
           <HelperText type="info" visible>
@@ -125,20 +202,16 @@ export default function LoginScreen({ navigation }) {
           </HelperText>
         ) : null}
 
-        <Button mode="contained" onPress={onLogin} loading={loading} disabled={loading || googleLoading} style={styles.button}>
+        <Button
+          mode="contained"
+          onPress={onLogin}
+          loading={loading}
+          disabled={loading || googleLoading}
+          style={styles.button}
+          contentStyle={styles.buttonContent}
+        >
           Ingresar
         </Button>
-        <Button mode="text" onPress={onForgot} compact>
-          ¿Olvidaste tu contraseña?
-        </Button>
-
-        <View style={styles.dividerRow}>
-          <Divider style={styles.divider} />
-          <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-            o
-          </Text>
-          <Divider style={styles.divider} />
-        </View>
 
         <Button
           mode="outlined"
@@ -146,7 +219,8 @@ export default function LoginScreen({ navigation }) {
           onPress={onGoogle}
           loading={googleLoading}
           disabled={loading || googleLoading}
-          style={styles.button}
+          style={[styles.button, styles.google]}
+          contentStyle={styles.buttonContent}
         >
           Continuar con Google
         </Button>
@@ -159,20 +233,25 @@ export default function LoginScreen({ navigation }) {
             Crear cuenta
           </Button>
         </View>
+        </Animated.View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1, justifyContent: 'center', padding: 24 },
-  logo: { alignSelf: 'center', marginBottom: 8 },
-  title: { fontFamily: heading, fontSize: 36, textAlign: 'center', marginTop: 4 },
-  subtitle: { textAlign: 'center', marginBottom: 24 },
+  content: { flexGrow: 1, justifyContent: 'center', padding: space.xl },
+  logo: { alignSelf: 'center' },
+  words: { alignItems: 'center', marginTop: space.lg, marginBottom: space.xxl },
+  title: { fontFamily: heading, fontSize: 36, letterSpacing: -0.5 },
+  subRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: space.xs },
+  dash: { width: 18, height: 2, borderRadius: 1 },
   warning: { textAlign: 'center' },
-  input: { marginBottom: 12 },
-  button: { marginTop: 8 },
-  dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 16 },
-  divider: { flex: 1 },
+  input: { marginBottom: space.md },
+  message: { marginBottom: space.sm },
+  button: { marginTop: space.sm, borderRadius: radius.pill },
+  buttonContent: { height: 50 },
+  google: { marginTop: space.md },
+  forgot: { alignSelf: 'flex-end', marginTop: -space.xs, marginBottom: space.sm },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 16 },
 });

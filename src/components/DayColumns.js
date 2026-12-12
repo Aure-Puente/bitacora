@@ -1,11 +1,22 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
 import { formatDayLong, formatDayShort } from '../utils/itinerary';
 import { formatCents } from '../utils/money';
 
 const HEIGHT = 140;
+
+// Columna que crece desde abajo al aparecer, una detrás de otra.
+function Column({ height, index, color, selected }) {
+  const h = useSharedValue(0);
+  useEffect(() => {
+    h.value = withDelay(index * 50, withTiming(height, { duration: 600, easing: Easing.out(Easing.cubic) }));
+  }, [height, index, h]);
+  const style = useAnimatedStyle(() => ({ height: h.value }));
+  return <Animated.View style={[styles.column, { backgroundColor: color, opacity: selected ? 1 : 0.45 }, style]} />;
+}
 
 // Columnas por día. Al tocar una se ve su valor (arranca en el día de más gasto).
 // days: [{ day, cents }]
@@ -25,8 +36,8 @@ export default function DayColumns({ days, currency }) {
         {formatCents(current.cents, currency)}
       </Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.content}>
-        <View style={[styles.columns, { borderBottomColor: theme.colors.outline }]}>
-          {days.map((d) => {
+        <View style={[styles.columns, { borderBottomColor: theme.colors.outlineVariant }]}>
+          {days.map((d, index) => {
             const selected = d.day === current.day;
             return (
               <Pressable
@@ -37,15 +48,11 @@ export default function DayColumns({ days, currency }) {
                 accessibilityLabel={`${formatDayLong(d.day)}: ${formatCents(d.cents, currency)}`}
                 style={styles.hit}
               >
-                <View
-                  style={[
-                    styles.column,
-                    {
-                      height: max > 0 && d.cents > 0 ? Math.max(3, (d.cents / max) * HEIGHT) : 0,
-                      backgroundColor: theme.colors.primary,
-                      opacity: selected ? 1 : 0.45,
-                    },
-                  ]}
+                <Column
+                  index={index}
+                  selected={selected}
+                  color={theme.colors.primary}
+                  height={max > 0 && d.cents > 0 ? Math.max(3, (d.cents / max) * HEIGHT) : 0}
                 />
               </Pressable>
             );

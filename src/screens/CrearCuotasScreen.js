@@ -1,20 +1,48 @@
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Button, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
+import { Pressable, StyleSheet, TextInput as NativeInput, View } from 'react-native';
+import { Button, Icon, Text, TextInput, useTheme } from 'react-native-paper';
 
-import MemberChip from '../components/MemberChip';
+import FormError from '../components/FormError';
+import FormSection from '../components/FormSection';
+import MemberTile, { MemberGrid } from '../components/MemberTile';
+import OptionsDialog from '../components/OptionsDialog';
+import Panel from '../components/Panel';
 import ScreenContainer from '../components/ScreenContainer';
 import { useAuth } from '../context/AuthContext';
 import { useTrip } from '../context/TripContext';
+import { tick } from '../services/haptics';
 import { createPlan } from '../services/planService';
+import { radius, space } from '../theme/tokens';
 import { friendlyError } from '../utils/firebaseErrors';
 import { installmentAmounts } from '../utils/installments';
-import { formatCents, parseAmount } from '../utils/money';
+import { currencySymbol, formatCents, parseAmount } from '../utils/money';
 import { DEFAULT_REMINDER_DAY } from '../utils/notifications';
 import { splitCents, toCents } from '../utils/settle';
-import Panel from '../components/Panel';
 
-// Plan de cuotas: quien pagó (por ej. Valentín los vuelos) y cuánto le devuelve cada uno, en N cuotas.
+const MAX_INSTALLMENTS = 60;
+const DAYS = Array.from({ length: 28 }, (_, i) => ({ value: i + 1, label: `Día ${i + 1} de cada mes` }));
+
+// Botón redondo de − / + del contador de cuotas.
+function StepButton({ icon, onPress, disabled, label }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [
+        styles.step,
+        { backgroundColor: theme.colors.primaryContainer, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 },
+      ]}
+    >
+      <Icon source={icon} size={22} color={theme.colors.primary} />
+    </Pressable>
+  );
+}
+
+// Plan de cuotas: quien pagó (por ej. los vuelos) y cuánto le devuelve cada uno, en N cuotas.
 export default function CrearCuotasScreen({ navigation }) {
   const theme = useTheme();
   const { user } = useAuth();
@@ -22,13 +50,20 @@ export default function CrearCuotasScreen({ navigation }) {
 
   const [title, setTitle] = useState('Vuelos');
   const [totalText, setTotalText] = useState('');
-  const [installmentsText, setInstallmentsText] = useState('12');
-  const [dayText, setDayText] = useState(String(DEFAULT_REMINDER_DAY));
+  const [totalFocused, setTotalFocused] = useState(false);
+  const [installments, setInstallments] = useState(12);
+  const [reminderDay, setReminderDay] = useState(DEFAULT_REMINDER_DAY);
+  const [choosingDay, setChoosingDay] = useState(false);
   const [creditorId, setCreditorId] = useState(user.uid);
   const [participantIds, setParticipantIds] = useState(null); // null = todos
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null); // { field, text }
 
+  // Vos primero, después el resto en el orden del viaje.
+  const ordered = useMemo(
+    () => [...members].sort((a, b) => Number((b.uid || b.id) === user.uid) - Number((a.uid || a.id) === user.uid)),
+    [members, user.uid]
+  );
   const allIds = useMemo(() => members.map((m) => m.uid || m.id), [members]);
   const ids = useMemo(
     () => Array.from(new Set([creditorId, ...(participantIds || allIds)])),
@@ -37,15 +72,20 @@ export default function CrearCuotasScreen({ navigation }) {
   const debtorIds = ids.filter((id) => id !== creditorId);
 
   const total = parseAmount(totalText);
-  const installments = parseInt(installmentsText, 10);
   const validTotal = Number.isFinite(total) && total > 0;
-  const validInstallments = Number.isInteger(installments) && installments >= 1 && installments <= 60;
   // En centavos: la suma da siempre el total (los sueltos quedan a cargo de quien pagó, que va primero).
   const shares = validTotal ? splitCents(toCents(total), ids) : {};
   const share = shares[debtorIds[0]] || 0;
+  const perInstallment = share ? installmentAmounts(share, installments)[0] : 0;
+
+  const clearError = () => {
+    if (error) setError(null);
+  };
 
   const toggleParticipant = (id) => {
     if (id === creditorId) return;
+    tick();
+    clearError();
     const set = new Set(ids);
     if (set.has(id)) set.delete(id);
     else set.add(id);
@@ -53,27 +93,23 @@ export default function CrearCuotasScreen({ navigation }) {
     setParticipantIds(next.length === allIds.length ? null : next);
   };
 
+  const changeInstallments = (delta) => {
+    tick();
+    setInstallments((n) => Math.max(1, Math.min(MAX_INSTALLMENTS, n + delta)));
+  };
+
   const onSave = async () => {
-    setError('');
-    if (!title.trim()) {
-      setError('Poné un nombre al plan (ej: Vuelos).');
-      return;
-    }
+    setError(null);
     if (!validTotal) {
-      setError('Ingresá el total que se pagó.');
+      setError({ field: 'total', text: 'Poné el total que se pagó.' });
       return;
     }
-    if (!validInstallments) {
-      setError('La cantidad de cuotas debe ser entre 1 y 60.');
-      return;
-    }
-    const reminderDay = parseInt(dayText, 10);
-    if (!(reminderDay >= 1 && reminderDay <= 28)) {
-      setError('El día del recordatorio tiene que ser entre 1 y 28.');
+    if (!title.trim()) {
+      setError({ field: 'title', text: 'Poné un nombre al plan (ej: Vuelos).' });
       return;
     }
     if (!debtorIds.length) {
-      setError('Tiene que haber al menos una persona que devuelva.');
+      setError({ field: 'debtors', text: 'Elegí al menos a una persona que devuelva.' });
       return;
     }
     setSaving(true);
@@ -89,113 +125,216 @@ export default function CrearCuotasScreen({ navigation }) {
       });
       navigation.goBack();
     } catch (e) {
-      setError(friendlyError(e));
+      setError({ field: null, text: friendlyError(e) });
       setSaving(false);
     }
   };
 
+  const totalError = !!error && error.field === 'total';
+
   return (
     <ScreenContainer
       footer={
-        <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} contentStyle={{ height: 52 }}>
-          Crear plan
-        </Button>
+        <View style={{ gap: space.md }}>
+          <FormError text={error && error.text} />
+          <Button mode="contained" onPress={onSave} loading={saving} disabled={saving} contentStyle={{ height: 52 }}>
+            Crear plan
+          </Button>
+        </View>
       }
     >
-      <TextInput
-        label="Nombre del plan"
-        mode="outlined"
-        value={title}
-        onChangeText={setTitle}
-        style={styles.input}
-      />
-      <TextInput
-        label="Total que se pagó"
-        mode="outlined"
-        value={totalText}
-        onChangeText={setTotalText}
-        keyboardType="decimal-pad"
-        left={<TextInput.Affix text={currency === 'ARS' ? '$' : currency} />}
-        style={styles.input}
-      />
-      <TextInput
-        label="Cantidad de cuotas"
-        mode="outlined"
-        value={installmentsText}
-        onChangeText={setInstallmentsText}
-        keyboardType="number-pad"
-        style={styles.input}
-      />
-      <TextInput
-        label="Día del recordatorio (1 a 28)"
-        mode="outlined"
-        value={dayText}
-        onChangeText={setDayText}
-        keyboardType="number-pad"
-        maxLength={2}
-        style={styles.input}
-      />
-      <HelperText type="info" visible style={{ marginTop: -8 }}>
-        Ese día de cada mes, a quienes deben les llega un recordatorio con lo que falta.
-      </HelperText>
-
-      <Text variant="titleSmall" style={styles.label}>
-        ¿Quién pagó?
-      </Text>
-      <View style={styles.wrapRow}>
-        {members.map((m) => {
-          const id = m.uid || m.id;
-          return (
-            <MemberChip key={id} member={m} selected={creditorId === id} onPress={() => setCreditorId(id)} />
-          );
-        })}
-      </View>
-
-      <Text variant="titleSmall" style={styles.label}>
-        ¿Quiénes participan?
-      </Text>
-      <View style={styles.wrapRow}>
-        {members.map((m) => {
-          const id = m.uid || m.id;
-          return (
-            <MemberChip
-              key={id}
-              member={m}
-              selected={ids.includes(id)}
-              disabled={id === creditorId}
-              onPress={() => toggleParticipant(id)}
-            />
-          );
-        })}
-      </View>
-      <HelperText type="info" visible>
-        El total se reparte en partes iguales entre los que participan (incluyendo a quien pagó).
-      </HelperText>
-
-      {validTotal && validInstallments && debtorIds.length ? (
-        <Panel style={{ marginTop: 8, backgroundColor: theme.colors.primaryContainer }}>
-          <Panel.Content>
-            <Text variant="titleSmall" style={{ color: theme.colors.onPrimaryContainer }}>
-              Cada uno que devuelve paga {formatCents(share, currency)} en{' '}
-              {installments === 1 ? '1 cuota' : `${installments} cuotas`} de{' '}
-              {formatCents(installmentAmounts(share, installments)[0], currency)}.
+      {/* Total y nombre */}
+      <Panel style={styles.first}>
+        <Panel.Content style={{ gap: space.md }}>
+          <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant }}>
+            ¿Cuánto se pagó en total?
+          </Text>
+          <View
+            style={[
+              styles.amountRow,
+              {
+                borderBottomColor: totalError
+                  ? theme.colors.error
+                  : totalFocused
+                    ? theme.colors.primary
+                    : theme.colors.outlineVariant,
+              },
+            ]}
+          >
+            <Text variant="headlineMedium" style={{ color: totalText ? theme.colors.onSurface : theme.colors.outline }}>
+              {currencySymbol(currency)}
             </Text>
-          </Panel.Content>
-        </Panel>
+            <NativeInput
+              value={totalText}
+              onChangeText={(t) => {
+                setTotalText(t);
+                clearError();
+              }}
+              onFocus={() => setTotalFocused(true)}
+              onBlur={() => setTotalFocused(false)}
+              keyboardType="decimal-pad"
+              placeholder="0"
+              placeholderTextColor={theme.colors.outline}
+              selectionColor={theme.colors.primary}
+              accessibilityLabel="Total que se pagó"
+              autoFocus
+              style={[styles.amountInput, theme.fonts.displaySmall, { color: theme.colors.onSurface }]}
+            />
+          </View>
+          <TextInput
+            label="Nombre del plan"
+            mode="outlined"
+            value={title}
+            onChangeText={(t) => {
+              setTitle(t);
+              clearError();
+            }}
+            placeholder="Ej: Vuelos"
+            maxLength={80}
+            error={!!error && error.field === 'title'}
+            outlineStyle={{ borderRadius: radius.md }}
+          />
+        </Panel.Content>
+      </Panel>
+
+      {/* Cuotas y recordatorio */}
+      <FormSection icon="calendar-sync-outline" title="Cuotas">
+        <View style={styles.stepper}>
+          <StepButton icon="minus" label="Una cuota menos" onPress={() => changeInstallments(-1)} disabled={installments <= 1} />
+          <View style={{ flex: 1, alignItems: 'center' }}>
+            <Text variant="headlineMedium">{installments}</Text>
+            <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+              {installments === 1 ? 'cuota' : 'cuotas'}
+            </Text>
+          </View>
+          <StepButton
+            icon="plus"
+            label="Una cuota más"
+            onPress={() => changeInstallments(1)}
+            disabled={installments >= MAX_INSTALLMENTS}
+          />
+        </View>
+        <Pressable
+          onPress={() => setChoosingDay(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`Recordatorio: día ${reminderDay} de cada mes. Cambiar`}
+          style={({ pressed }) => [
+            styles.field,
+            { borderColor: theme.colors.outline, backgroundColor: pressed ? theme.colors.surfaceVariant : 'transparent' },
+          ]}
+        >
+          <Icon source="bell-ring-outline" size={20} color={theme.colors.primary} />
+          <View style={{ flex: 1 }}>
+            <Text variant="bodyLarge">Día {reminderDay} de cada mes</Text>
+            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+              Recordatorio a quienes deben
+            </Text>
+          </View>
+          <Icon source="chevron-down" size={20} color={theme.colors.onSurfaceVariant} />
+        </Pressable>
+      </FormSection>
+
+      {/* Quién pagó */}
+      <FormSection icon="wallet-outline" title="Quién pagó">
+        <MemberGrid>
+          {ordered.map((m) => {
+            const id = m.uid || m.id;
+            return (
+              <MemberTile
+                key={id}
+                member={m}
+                me={id === user.uid}
+                single
+                selected={creditorId === id}
+                onPress={() => {
+                  tick();
+                  setCreditorId(id);
+                }}
+              />
+            );
+          })}
+        </MemberGrid>
+      </FormSection>
+
+      {/* Quiénes devuelven */}
+      <FormSection icon="account-multiple-outline" title="Quiénes le devuelven">
+        <MemberGrid>
+          {ordered
+            .filter((m) => (m.uid || m.id) !== creditorId)
+            .map((m) => {
+              const id = m.uid || m.id;
+              const on = ids.includes(id);
+              return (
+                <MemberTile
+                  key={id}
+                  member={m}
+                  me={id === user.uid}
+                  selected={on}
+                  detail={on ? (share ? formatCents(share, currency) : null) : 'No participa'}
+                  onPress={() => toggleParticipant(id)}
+                />
+              );
+            })}
+        </MemberGrid>
+        <View style={[styles.note, { backgroundColor: theme.colors.surfaceVariant }]}>
+          <Icon source="calculator-variant-outline" size={18} color={theme.colors.onSurfaceVariant} />
+          <Text variant="bodySmall" style={{ flex: 1, color: theme.colors.onSurfaceVariant }}>
+            Se reparte en partes iguales entre {ids.length} {ids.length === 1 ? 'persona' : 'personas'}, contando a quien pagó.
+          </Text>
+        </View>
+      </FormSection>
+
+      {/* Cómo queda */}
+      {share && debtorIds.length ? (
+        <View style={[styles.preview, { backgroundColor: theme.colors.primaryContainer }]}>
+          <Text variant="labelLarge" style={{ color: theme.colors.onPrimaryContainer }}>
+            Cada uno devuelve
+          </Text>
+          <Text variant="headlineSmall" style={{ color: theme.colors.onPrimaryContainer }}>
+            {formatCents(share, currency)}
+          </Text>
+          <View style={styles.previewRow}>
+            <Icon source="calendar-month-outline" size={16} color={theme.colors.primary} />
+            <Text variant="bodyMedium" style={{ color: theme.colors.onPrimaryContainer }}>
+              {installments === 1 ? 'En 1 cuota' : `${installments} cuotas de ${formatCents(perInstallment, currency)}`}
+            </Text>
+          </View>
+        </View>
       ) : null}
 
-      {error ? (
-        <HelperText type="error" visible>
-          {error}
-        </HelperText>
-      ) : null}
-
+      <OptionsDialog
+        visible={choosingDay}
+        title="Día del recordatorio"
+        icon="bell-ring-outline"
+        options={DAYS}
+        selected={reminderDay}
+        onSelect={(day) => {
+          setChoosingDay(false);
+          setReminderDay(day);
+        }}
+        onDismiss={() => setChoosingDay(false)}
+      />
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  input: { marginBottom: 12 },
-  label: { marginTop: 16, marginBottom: 8 },
-  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
+  first: { marginTop: space.sm },
+  amountRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderBottomWidth: 2, paddingBottom: space.xs },
+  amountInput: { flex: 1, minWidth: 0, padding: 0 },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  step: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  field: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.lg,
+    minHeight: 56,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  note: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderRadius: radius.md, padding: space.md },
+  preview: { marginTop: space.lg, borderRadius: radius.lg, padding: space.lg, gap: 2 },
+  previewRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.xs },
 });

@@ -14,6 +14,11 @@ import { DEFAULT_TRIP_COLOR, DEFAULT_TRIP_ICON, TRIP_ICONS, tripColorOf, tripIco
 import { normalizeHex, readableOn } from '../utils/color';
 import { formatShortDate, toDate, tripLengthText } from '../utils/dates';
 import { friendlyError } from '../utils/firebaseErrors';
+import Pick, { PickRow } from '../components/Pick';
+import { isTransport, TRANSPORTS } from '../utils/transport';
+import { useAuth } from '../context/AuthContext';
+import { sendPush } from '../services/notificationService';
+import { tripDatesMessages } from '../utils/notifications';
 import { CURRENCIES } from '../utils/money';
 
 function defaultDeparture() {
@@ -47,7 +52,8 @@ function IconCell({ name, selected, color, onPress }) {
 // Crea un viaje nuevo o, con params.editing = true, edita el viaje actual.
 export default function CrearViajeScreen({ navigation, route }) {
   const theme = useTheme();
-  const { currentTrip, createTrip, updateTrip } = useTrip();
+  const { user } = useAuth();
+  const { currentTrip, createTrip, updateTrip, membersById } = useTrip();
   const editing = !!(route.params && route.params.editing && currentTrip);
   const initial = editing ? currentTrip : null;
 
@@ -56,6 +62,8 @@ export default function CrearViajeScreen({ navigation, route }) {
   const [icon, setIcon] = useState(initial ? tripIconOf(initial) : DEFAULT_TRIP_ICON);
   const [color, setColor] = useState(initial ? tripColorOf(initial) : DEFAULT_TRIP_COLOR);
   const [currency, setCurrency] = useState(initial ? initial.currency || 'ARS' : 'ARS');
+  // Cómo viajan (opcional): si no eligen, Inicio usa íconos de calendario.
+  const [transport, setTransport] = useState(initial && isTransport(initial.transport) ? initial.transport : null);
   const [departure, setDeparture] = useState(initial ? toDate(initial.departureAt) : defaultDeparture());
   const [returnDate, setReturnDate] = useState(() => {
     if (initial) return toDate(initial.returnAt);
@@ -108,10 +116,20 @@ export default function CrearViajeScreen({ navigation, route }) {
         currency,
         departureAt: departure,
         returnAt: returnDate,
+        transport,
       };
       if (editing) {
         const moved = departure.getTime() !== toDate(initial.departureAt).getTime();
         await updateTrip(currentTrip.id, { ...data, unlinkDeparture: moved && !!initial.departureBookingId });
+        sendPush(
+          tripDatesMessages({
+            trip: { ...currentTrip, name: name.trim() },
+            before: initial,
+            after: { departureAt: departure, returnAt: returnDate },
+            authorId: user.uid,
+            membersById,
+          })
+        );
         navigation.goBack();
       } else {
         await createTrip(data);
@@ -206,11 +224,28 @@ export default function CrearViajeScreen({ navigation, route }) {
       </Section>
 
       <Section icon="calendar-range" title="Fechas">
-        <DateTimeField label="Salida (vuelo)" value={departure} onChange={setDeparture} />
+        <View style={{ gap: space.sm }}>
+          <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant }}>
+            Cómo viajan
+          </Text>
+          <PickRow edge={space.lg}>
+            {TRANSPORTS.map((t) => (
+              <Pick
+                key={t.id}
+                label={t.label}
+                icon={t.icon}
+                selected={transport === t.id}
+                onPress={() => setTransport((cur) => (cur === t.id ? null : t.id))}
+              />
+            ))}
+          </PickRow>
+        </View>
+        <DateTimeField label="Salida" value={departure} onChange={setDeparture} />
         <DateTimeField label="Regreso" value={returnDate} onChange={setReturnDate} />
         <View
           style={[
             styles.length,
+            datesOk ? null : styles.lengthError,
             { backgroundColor: datesOk ? theme.colors.secondaryContainer : theme.colors.errorContainer },
           ]}
         >
@@ -221,7 +256,7 @@ export default function CrearViajeScreen({ navigation, route }) {
           />
           <Text
             variant="labelLarge"
-            style={{ color: datesOk ? theme.colors.onSecondaryContainer : theme.colors.onErrorContainer }}
+            style={{ flexShrink: 1, color: datesOk ? theme.colors.onSecondaryContainer : theme.colors.onErrorContainer }}
           >
             {datesOk ? length : 'El regreso tiene que ser después de la salida'}
           </Text>
@@ -324,6 +359,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     paddingVertical: 6,
   },
+  // En error ocupa todo el ancho y el texto baja de renglón si no entra.
+  lengthError: { alignSelf: 'stretch', alignItems: 'flex-start', borderRadius: radius.md, paddingVertical: space.sm + 2 },
   iconRow: { flexGrow: 0, marginHorizontal: -space.lg },
   iconRowContent: { gap: space.sm, paddingHorizontal: space.lg },
   iconCell: {

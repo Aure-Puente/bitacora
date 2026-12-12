@@ -7,6 +7,7 @@ export const PDF = 'application/pdf';
 // Cómo se prepara cada tipo de imagen. Las calidades se prueban en orden hasta entrar en el límite.
 export const IMAGE_PRESETS = {
   album: { maxSide: 4096, qualities: [0.92, 0.85, 0.75, 0.6] },
+  diario: { maxSide: 4096, qualities: [0.92, 0.85, 0.75, 0.6] },
   documento: { maxSide: 3000, qualities: [0.9, 0.8, 0.7, 0.5] },
   ticket: { maxSide: 2400, qualities: [0.85, 0.75, 0.6] },
 };
@@ -60,8 +61,11 @@ export function mergeFiles(group, mine) {
   return [...byId.values()];
 }
 
-export const documentsOf = (files) => files.filter((f) => f.kind !== 'album');
-export const albumOf = (files) => files.filter((f) => f.kind === 'album');
+export const documentsOf = (files) => files.filter((f) => f.kind !== 'album' && f.kind !== 'diario');
+// Fotos del álbum. Las del diario van aparte: las nuevas son kind 'diario' y las viejas
+// (subidas como 'album' antes de separarlas) se reconocen porque alguna entrada las usa.
+export const albumOf = (files, diaryPhotoIds) =>
+  files.filter((f) => f.kind === 'album' && !(diaryPhotoIds && diaryPhotoIds.has(f.id)));
 export const filesOfBooking = (files, bookingId) =>
   files.filter((f) => f.kind === 'documento' && f.bookingId === bookingId);
 
@@ -70,4 +74,20 @@ export function chunk(list, size) {
   const rows = [];
   for (let i = 0; i < list.length; i += size) rows.push(list.slice(i, i + size));
   return rows;
+}
+
+// Agrupa las fotos por el día en que se subieron, respetando el orden recibido.
+// dayOf(foto) devuelve la clave del día; las que todavía no tienen fecha van con `fallback`.
+export function groupByDay(photos, dayOf, fallback) {
+  const groups = [];
+  const byKey = {};
+  photos.forEach((p) => {
+    const key = dayOf(p) || fallback;
+    if (!byKey[key]) {
+      byKey[key] = { day: key, photos: [] };
+      groups.push(byKey[key]);
+    }
+    byKey[key].photos.push(p);
+  });
+  return groups;
 }

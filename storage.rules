@@ -19,13 +19,17 @@ service firebase.storage {
         && request.auth.uid in firestore.get(/databases/(default)/documents/trips/$(tripId)).data.memberIds;
     }
 
-    // Solo fotos JPEG (la app convierte todo) y PDF, hasta 10 MB.
+    // Fotos JPEG (la app convierte todo) y PDF hasta 10 MB; del diario, audios m4a hasta 2 MB
+    // y videos mp4 (hasta 10 s) hasta 50 MB.
     function validFile(name) {
-      return request.resource.size > 0
-        && request.resource.size <= 10 * 1024 * 1024
+      let size = request.resource.size;
+      let type = request.resource.contentType;
+      return size > 0
         && (
-          (request.resource.contentType == 'image/jpeg' && name.matches('[A-Za-z0-9_]+[.]jpg'))
-          || (request.resource.contentType == 'application/pdf' && name.matches('[A-Za-z0-9_]+[.]pdf'))
+          (type == 'image/jpeg' && name.matches('[A-Za-z0-9_]+[.]jpg') && size <= 10 * 1024 * 1024)
+          || (type == 'application/pdf' && name.matches('[A-Za-z0-9_]+[.]pdf') && size <= 10 * 1024 * 1024)
+          || (type == 'audio/mp4' && name.matches('[A-Za-z0-9_]+[.]m4a') && size <= 2 * 1024 * 1024)
+          || (type == 'video/mp4' && name.matches('[A-Za-z0-9_]+[.]mp4') && size <= 50 * 1024 * 1024)
         );
     }
 
