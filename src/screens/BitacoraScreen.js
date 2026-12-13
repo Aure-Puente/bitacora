@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTheme } from 'react-native-paper';
 
@@ -14,24 +14,19 @@ import useJournal from '../hooks/useJournal';
 import useJournalComments from '../hooks/useJournalComments';
 import { gutter, radius, space } from '../theme/tokens';
 import { albumOf } from '../utils/files';
-import { formatDayRelative } from '../utils/itinerary';
-import { diaryPhotoIds, entryTime, formatClip, sortEntries } from '../utils/journal';
+import { diaryPhotoIds } from '../utils/journal';
 
 // Pestaña Bitácora: el diario de viaje (lo principal) y el álbum de fotos del grupo.
 export default function BitacoraScreen({ navigation }) {
   const theme = useTheme();
   const scrim = useScrim();
   const { user } = useAuth();
-  const { currentTrip, membersById } = useTrip();
+  const { currentTrip } = useTrip();
   const journal = useJournal(currentTrip.id);
   const comments = useJournalComments(currentTrip.id);
   const files = useFiles(currentTrip.id, user.uid);
 
-  const now = new Date();
   const entries = journal.entries;
-  const last = useMemo(() => (entries.length ? sortEntries(entries)[entries.length - 1] : null), [entries]);
-  const lastPhoto = last && last.photoFileId && files.files.find((f) => f.id === last.photoFileId);
-  const author = last && membersById[last.authorId];
   const commentCount = Object.values(comments.byEntry).reduce((n, list) => n + list.length, 0);
   const photos = albumOf(files.files, diaryPhotoIds(entries));
   const dayCount = new Set(entries.map((e) => e.day)).size;
@@ -50,22 +45,6 @@ export default function BitacoraScreen({ navigation }) {
                   { value: entries.length, label: entries.length === 1 ? 'momento' : 'momentos' },
                   { value: commentCount, label: commentCount === 1 ? 'comentario' : 'comentarios' },
                 ]
-              : null
-          }
-          last={
-            last
-              ? {
-                  photoPath: lastPhoto ? lastPhoto.thumbPath : last.videoThumbPath || null,
-                  author,
-                  meta: `${formatDayRelative(last.day, now)} · ${entryTime(last)}${last.place ? ` · ${last.place}` : ''}`,
-                  text:
-                    last.text ||
-                    (last.videoPath
-                      ? `Un video de ${formatClip(last.videoDuration)}`
-                      : last.audioPath
-                        ? `Un audio de ${formatClip(last.audioDuration)}`
-                        : ''),
-                }
               : null
           }
           onPress={() => navigation.navigate('Diario')}

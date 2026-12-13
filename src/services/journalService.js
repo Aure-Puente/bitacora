@@ -80,6 +80,11 @@ export async function saveJournalEntry(tripId, user, { day, time, place, text, p
   return ref.id;
 }
 
+// Cambia solo el texto de una entrada (la foto, el audio o el video no se editan: se borra la entrada).
+export function updateJournalText(tripId, id, text) {
+  return updateDoc(entryRef(tripId, id), { text: (text || '').trim(), updatedAt: serverTimestamp() });
+}
+
 // Me gusta / no me gusta: cada uno toca solo su propia reacción. value = null la saca.
 export function setReaction(tripId, entryId, uid, value) {
   return updateDoc(entryRef(tripId, entryId), { [`reactions.${uid}`]: value || deleteField() });

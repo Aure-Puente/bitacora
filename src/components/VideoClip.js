@@ -52,21 +52,20 @@ export default function VideoClip({ path, thumbPath, uri, posterUri, duration, a
           onPress={() => setWanted(!local.error)}
           accessibilityRole="button"
           accessibilityLabel={`Ver video de ${formatClip(duration)}`}
-          style={StyleSheet.absoluteFill}
+          style={styles.cover}
         >
           {posterUri ? (
             <Image source={{ uri: posterUri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
           ) : thumbPath ? (
             <StorageImage path={thumbPath} style={StyleSheet.absoluteFill} />
           ) : null}
-          <View style={styles.center}>
-            <View style={[styles.play, { backgroundColor: theme.colors.secondary }]}>
-              {wanted && !local.error ? (
-                <ActivityIndicator color={theme.colors.onSecondary} />
-              ) : (
-                <Icon source={local.error ? 'refresh' : 'play'} size={30} color={theme.colors.onSecondary} />
-              )}
-            </View>
+          {/* Botón en el medio del cuadro: centrado por el propio Pressable, no por una capa encima. */}
+          <View style={[styles.play, { backgroundColor: theme.colors.secondary, borderColor: theme.colors.surface }]}>
+            {wanted && !local.error ? (
+              <ActivityIndicator color={theme.colors.onSecondary} />
+            ) : (
+              <Icon source={local.error ? 'refresh' : 'play'} size={32} color={theme.colors.onSecondary} />
+            )}
           </View>
           <View style={[styles.badge, { backgroundColor: theme.colors.surface }]}>
             <Icon source="video-outline" size={14} color={theme.colors.onSurface} />
@@ -82,8 +81,17 @@ export default function VideoClip({ path, thumbPath, uri, posterUri, duration, a
 
 const styles = StyleSheet.create({
   frame: { width: '100%', overflow: 'hidden' },
-  center: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
-  play: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', opacity: 0.95 },
+  cover: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  play: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingLeft: 3, // el triángulo del play se ve corrido a la izquierda si no
+    elevation: 4,
+  },
   badge: {
     position: 'absolute',
     left: space.sm,

@@ -33,7 +33,7 @@ import {
 } from '../services/journalService';
 import { makePoster } from '../services/videoService';
 import { sendPush } from '../services/notificationService';
-import { radius, space } from '../theme/tokens';
+import { radius, space, textArea } from '../theme/tokens';
 import { friendlyError } from '../utils/firebaseErrors';
 import { dayKey, formatDayShort, tripDays } from '../utils/itinerary';
 import { hasContent, MAX_VIDEO_SECONDS, nowTime, videoProblem } from '../utils/journal';
@@ -271,6 +271,7 @@ function EntryForm({ navigation, existing, initialDay }) {
           multiline
           numberOfLines={5}
           maxLength={2000}
+          contentStyle={textArea}
           error={!!error && empty}
           outlineStyle={{ borderRadius: radius.md }}
         />

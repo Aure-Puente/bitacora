@@ -18,7 +18,7 @@ import { tick } from '../services/haptics';
 import { sendPush } from '../services/notificationService';
 import { deleteTask, saveTask } from '../services/taskService';
 import { taskAssignedMessages } from '../utils/notifications';
-import { radius, space } from '../theme/tokens';
+import { radius, space, textArea } from '../theme/tokens';
 import { friendlyError } from '../utils/firebaseErrors';
 import { assigneeLabel, assigneesOf } from '../utils/tasks';
 
@@ -149,6 +149,7 @@ function TaskForm({ navigation, existing }) {
           placeholder="Ej: Reservar el auto"
           maxLength={200}
           multiline
+          contentStyle={textArea}
           error={!!error && !title.trim()}
           outlineStyle={{ borderRadius: radius.md }}
         />

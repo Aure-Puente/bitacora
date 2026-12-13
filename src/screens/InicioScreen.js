@@ -467,6 +467,7 @@ export default function InicioScreen({ navigation }) {
             >
               {next ? (
                 <ActivityCard
+                  featured
                   activity={next}
                   destination={currentTrip.destination}
                   onPress={() => navigation.navigate('AgregarActividad', { activityId: next.id })}

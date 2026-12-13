@@ -10,6 +10,7 @@ import {
   reminderFor,
 } from '../src/utils/notifications.js';
 import { escapeHtml, reportFileName, reportHtml } from '../src/utils/report.js';
+import { palettes } from '../src/theme/colors.js';
 
 const trip = { id: 't1', name: 'Mendoza', emoji: '🍇', departureAt: new Date(2027, 1, 26), returnAt: new Date(2027, 2, 3) };
 const membersById = {
@@ -96,16 +97,17 @@ test('resumen en PDF: datos y textos seguros', () => {
     balances: { ana: -1345500, beto: 1345500 },
     transfers: [{ from: 'ana', to: 'beto', amount: 1345500 }],
     currency: 'ARS',
-    colors: { primary: '#000', ink: '#000', muted: '#666', line: '#ccc' },
+    palette: palettes.light,
     generatedAt: new Date(2027, 2, 4),
   });
   assert.ok(html.startsWith('<!DOCTYPE html>'));
-  assert.ok(html.includes('Total: $ 27.110'));
-  assert.ok(html.includes('Ana &lt;script&gt; le paga a Beto'));
+  assert.ok(html.includes('$ 27.110'));
+  assert.ok(html.includes('Ana &lt;script&gt;</span> <span class="muted">le paga a</span> <span class="strong">Beto'));
   assert.ok(!html.includes('<script>'));
   assert.ok(html.includes('Cena &amp; vino'));
   assert.ok(html.includes('(US$ 20)'));
-  assert.ok(html.includes('debe $ 13.455'));
+  assert.ok(html.includes('Debe $ 13.455'));
+  assert.ok(html.includes('<svg'));
 });
 
 import {

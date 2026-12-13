@@ -15,7 +15,7 @@ import { CATEGORIES, categoryById, categoryColor } from '../constants/categories
 import { useAuth } from '../context/AuthContext';
 import { useTrip } from '../context/TripContext';
 import { exportReport } from '../services/reportService';
-import { brand, palettes } from '../theme/colors';
+import { palettes } from '../theme/colors';
 import { radius, space } from '../theme/tokens';
 import { tripDays } from '../utils/itinerary';
 import { friendlyError } from '../utils/firebaseErrors';
@@ -67,12 +67,7 @@ export default function GraficosScreen({ navigation }) {
         balances,
         transfers,
         currency,
-        colors: {
-          primary: (currentTrip.theme && currentTrip.theme.primary) || brand.primary,
-          ink: palettes.light.onSurface,
-          muted: palettes.light.onSurfaceVariant,
-          line: palettes.light.outlineVariant,
-        },
+        palette: palettes.light, // siempre los colores de la app, no los del viaje
       });
     } catch (e) {
       Alert.alert('Ups', friendlyError(e));

@@ -20,7 +20,7 @@ import useActivities from '../hooks/useActivities';
 import { deleteActivity, saveActivity } from '../services/activityService';
 import { sendPush } from '../services/notificationService';
 import { activityAddedMessages } from '../utils/notifications';
-import { radius, space } from '../theme/tokens';
+import { radius, space, textArea } from '../theme/tokens';
 import { friendlyError } from '../utils/firebaseErrors';
 import { insertOrder, normalizeUrl, tripDays } from '../utils/itinerary';
 
@@ -236,6 +236,7 @@ function ActivityForm({ navigation, params, existing, activities }) {
           multiline
           numberOfLines={4}
           maxLength={2000}
+          contentStyle={textArea}
           outlineStyle={outline}
         />
       </FormSection>

@@ -4,6 +4,8 @@ import { HeaderHeightContext } from '@react-navigation/elements';
 import { useTheme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import useKeyboardVisible from '../hooks/useKeyboardVisible';
+
 // Contenedor base: fondo del tema + padding. scroll=false para pantallas con FlatList propio.
 export default function ScreenContainer({
   children,
@@ -18,6 +20,7 @@ export default function ScreenContainer({
   const theme = useTheme();
   const headerHeight = useContext(HeaderHeightContext) || 0;
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardVisible();
   const background = { flex: 1, backgroundColor: theme.colors.background };
 
   if (!scroll) {
@@ -46,7 +49,8 @@ export default function ScreenContainer({
             paddingHorizontal: 16,
             paddingTop: 12,
             // Aire propio además de la barra del sistema, para que el botón no quede pegado abajo.
-            paddingBottom: insets.bottom + 16,
+            // Con el teclado abierto la barra queda tapada: el botón va justo arriba del teclado.
+            paddingBottom: keyboard ? 12 : insets.bottom + 16,
             backgroundColor: theme.colors.background,
             borderTopWidth: StyleSheet.hairlineWidth,
             borderTopColor: theme.colors.outlineVariant,

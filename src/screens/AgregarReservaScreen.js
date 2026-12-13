@@ -23,7 +23,7 @@ import useFiles from '../hooks/useFiles';
 import { deleteBooking, saveBooking } from '../services/bookingService';
 import { sendPush } from '../services/notificationService';
 import { bookingAddedMessages } from '../utils/notifications';
-import { radius, space } from '../theme/tokens';
+import { radius, space, textArea } from '../theme/tokens';
 import { bookingDate } from '../utils/bookings';
 import { toDate } from '../utils/dates';
 import { filesOfBooking } from '../utils/files';
@@ -343,6 +343,7 @@ function BookingForm({ navigation, existing }) {
           multiline
           numberOfLines={4}
           maxLength={2000}
+          contentStyle={textArea}
           outlineStyle={outline}
         />
       </FormSection>

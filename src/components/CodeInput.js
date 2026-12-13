@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 
@@ -24,6 +24,13 @@ export default function CodeInput({ value, onChange, error = false, autoFocus = 
     const t = setTimeout(() => input.current && input.current.focus(), 350); // después de la animación de entrada
     return () => clearTimeout(t);
   }, [autoFocus]);
+
+  // Si el teclado se cierra con el botón de atrás, el campo sigue enfocado y tocar los casilleros
+  // no lo vuelve a abrir. Al cerrarse el teclado se suelta el foco para poder pedirlo de nuevo.
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidHide', () => input.current && input.current.blur());
+    return () => sub.remove();
+  }, []);
 
   // Un "no" con la cabeza cuando el código es incorrecto.
   useEffect(() => {

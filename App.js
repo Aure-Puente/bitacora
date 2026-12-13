@@ -10,6 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import ConnectionBar from './src/components/ConnectionBar';
 import NotificationsBridge from './src/components/NotificationsBridge';
 import LoadingView from './src/components/LoadingView';
+import NavBarBackdrop from './src/components/NavBarBackdrop';
 import UpdateNotice from './src/components/UpdateNotice';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { ConnectionProvider } from './src/context/ConnectionContext';
@@ -85,6 +86,7 @@ function Root() {
         <RootNavigator />
       </NavigationContainer>
       <NotificationsBridge navReady={navReady} />
+      <NavBarBackdrop />
     </ConnectionBar>
   );
 }

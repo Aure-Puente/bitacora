@@ -39,7 +39,8 @@ function Pill({ icon, label, bg, fg, iconColor, onPress, chevron, a11y }) {
 }
 
 // Una actividad o idea. `handle` es la manija para arrastrarla (opcional).
-export default function ActivityCard({ activity, destination, handle, showDay, onPress, onStatus, onAssign }) {
+// featured: versión de Inicio, más grande y repartida a lo ancho (acciones separadas abajo).
+export default function ActivityCard({ activity, destination, handle, showDay, onPress, onStatus, onAssign, featured = false }) {
   const theme = useTheme();
   const status = statusById(activity.status);
   const tone = statusTone(theme, status.id);
@@ -60,16 +61,26 @@ export default function ActivityCard({ activity, destination, handle, showDay, o
       android_ripple={{ color: theme.colors.surfaceVariant }}
       style={({ pressed }) => [
         styles.card,
+        featured ? styles.featured : null,
         { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
         pressed ? { backgroundColor: theme.colors.surfaceVariant } : null,
       ]}
     >
       <View style={styles.top}>
         {/* Hora (o el ícono del estado si no tiene) */}
-        <View style={[styles.when, { backgroundColor: activity.time ? theme.colors.primaryContainer : tone.bg }]}>
+        <View
+          style={[
+            styles.when,
+            featured ? styles.whenBig : null,
+            { backgroundColor: activity.time ? theme.colors.primaryContainer : tone.bg },
+          ]}
+        >
           {activity.time ? (
             <>
-              <Text variant="titleMedium" style={{ color: theme.colors.onPrimaryContainer, lineHeight: 22 }}>
+              <Text
+                variant={featured ? 'titleLarge' : 'titleMedium'}
+                style={{ color: theme.colors.onPrimaryContainer, lineHeight: featured ? 26 : 22 }}
+              >
                 {hh}:{mm}
               </Text>
               <Text variant="labelSmall" style={{ color: theme.colors.primary, lineHeight: 14 }}>
@@ -88,7 +99,7 @@ export default function ActivityCard({ activity, destination, handle, showDay, o
             </Text>
           ) : null}
           <Text
-            variant="titleMedium"
+            variant={featured ? 'titleLarge' : 'titleMedium'}
             numberOfLines={2}
             style={done ? { textDecorationLine: 'line-through' } : null}
           >
@@ -110,10 +121,18 @@ export default function ActivityCard({ activity, destination, handle, showDay, o
         </View>
 
         {handle}
+        {featured && onPress ? (
+          <Icon source="chevron-right" size={22} color={theme.colors.onSurfaceVariant} />
+        ) : null}
       </View>
 
       {onStatus || onAssign || maps ? (
-        <View style={styles.actions}>
+        <View
+          style={[
+            styles.actions,
+            featured ? [styles.actionsSpread, { borderTopColor: theme.colors.outlineVariant }] : null,
+          ]}
+        >
           {onStatus ? (
             <Pill
               icon={status.icon}
@@ -140,7 +159,7 @@ export default function ActivityCard({ activity, destination, handle, showDay, o
           {maps ? (
             <Pill
               icon="map-marker-outline"
-              label="Maps"
+              label={featured ? 'Cómo llegar' : 'Maps'}
               bg={theme.colors.primaryContainer}
               fg={theme.colors.onPrimaryContainer}
               iconColor={theme.colors.primary}
@@ -166,8 +185,16 @@ const styles = StyleSheet.create({
   },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   when: { width: 56, height: 56, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  featured: { padding: space.lg, paddingRight: space.md, gap: space.lg },
+  whenBig: { width: 68, height: 68 },
   body: { flex: 1, gap: 2 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingRight: space.sm },
+  // Estado a la izquierda y Maps a la derecha, separados por una línea.
+  actionsSpread: {
+    justifyContent: 'space-between',
+    paddingTop: space.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: space.md, borderRadius: radius.pill },
 });

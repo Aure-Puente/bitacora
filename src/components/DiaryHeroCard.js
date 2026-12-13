@@ -7,14 +7,12 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 
 import { radius, space } from '../theme/tokens';
 import CompassRose from './CompassRose';
-import MemberAvatar from './MemberAvatar';
 import { Bone } from './Skeleton';
-import StorageImage from './StorageImage';
 
 // Tarjeta principal de Bitácora: el diario como el recorrido del viaje, con la rosa de los vientos.
 // La rosa gira y se acomoda al norte cada vez que se vuelve a la pestaña.
-// stats: [{ value, label }]. last: { photoPath, author, meta, text } o null.
-export default function DiaryHeroCard({ loading, stats, last, onPress, onWrite }) {
+// stats: [{ value, label }] o null si el diario está vacío.
+export default function DiaryHeroCard({ loading, stats, onPress, onWrite }) {
   const theme = useTheme();
   const spin = useSharedValue(0);
   useFocusEffect(
@@ -79,25 +77,6 @@ export default function DiaryHeroCard({ loading, stats, last, onPress, onWrite }
           </Text>
         )}
 
-        {last ? (
-          <View style={[styles.last, { backgroundColor: theme.colors.surface }]}>
-            {last.photoPath ? <StorageImage path={last.photoPath} style={styles.lastPhoto} /> : null}
-            <View style={{ flex: 1, gap: 4 }}>
-              <View style={styles.lastHead}>
-                <MemberAvatar member={last.author} size={20} />
-                <Text variant="labelMedium" style={{ flex: 1, color: theme.colors.onSurfaceVariant }} numberOfLines={1}>
-                  {last.meta}
-                </Text>
-              </View>
-              {last.text ? (
-                <Text variant="bodyMedium" numberOfLines={2}>
-                  {last.text}
-                </Text>
-              ) : null}
-            </View>
-          </View>
-        ) : null}
-
         <Pressable
           onPress={onWrite}
           accessibilityRole="button"
@@ -106,7 +85,7 @@ export default function DiaryHeroCard({ loading, stats, last, onPress, onWrite }
         >
           <Icon source="pencil" size={18} color={theme.colors.onSecondary} />
           <Text variant="labelLarge" style={{ color: theme.colors.onSecondary }}>
-            {last ? 'Sumar un momento' : 'Escribir el primero'}
+            {stats ? 'Sumar un momento' : 'Escribir el primero'}
           </Text>
         </Pressable>
       </LinearGradient>
@@ -123,9 +102,6 @@ const styles = StyleSheet.create({
   pitch: { marginTop: space.lg, opacity: 0.9 },
   stats: { flexDirection: 'row', marginTop: space.lg },
   stat: { flex: 1, paddingHorizontal: space.md, gap: 2 },
-  last: { flexDirection: 'row', gap: space.md, marginTop: space.lg, borderRadius: radius.md, padding: space.sm },
-  lastPhoto: { width: 60, height: 60, borderRadius: radius.sm },
-  lastHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   write: {
     flexDirection: 'row',
     alignItems: 'center',

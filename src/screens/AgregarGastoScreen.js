@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Alert, Image, Pressable, StyleSheet, TextInput as NativeInput, View } from 'react-native';
 import { Button, Icon, ProgressBar, Text, TextInput, useTheme } from 'react-native-paper';
 
+import CategoryGrid from '../components/CategoryGrid';
 import ConfirmDialog from '../components/ConfirmDialog';
 import DateTimeField from '../components/DateTimeField';
 import FormError from '../components/FormError';
@@ -15,7 +16,6 @@ import SettingsRow from '../components/SettingsRow';
 import SourceDialog from '../components/SourceDialog';
 import SplitEditor, { parseInputs } from '../components/SplitEditor';
 import StorageImage from '../components/StorageImage';
-import { CATEGORIES } from '../constants/categories';
 import { useAuth } from '../context/AuthContext';
 import { useConnection } from '../context/ConnectionContext';
 import { useTrip } from '../context/TripContext';
@@ -395,11 +395,7 @@ export default function AgregarGastoScreen({ navigation, route }) {
           error={!!error && error.field === 'description'}
           outlineStyle={outline}
         />
-        <View style={styles.wrap}>
-          {CATEGORIES.map((c) => (
-            <Pick key={c.id} icon={c.icon} label={c.label} selected={category === c.id} onPress={() => setCategory(c.id)} />
-          ))}
-        </View>
+        <CategoryGrid value={category} onChange={setCategory} />
       </FormSection>
 
       {/* Quién pagó */}
@@ -629,7 +625,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   rateInput: { flex: 1, minWidth: 0, padding: 0 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   summary: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderRadius: radius.md, padding: space.md },
   receiptRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   receipt: { width: 80, height: 80, borderRadius: radius.md },

@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, TextInput as NativeInput, View } from 'react-native';
-import { Icon, IconButton, Text, useTheme } from 'react-native-paper';
+import { Icon, Text, useTheme } from 'react-native-paper';
 
 import ConfirmDialog from '../components/ConfirmDialog';
 import EmptyState from '../components/EmptyState';
@@ -43,17 +43,8 @@ export default function DiarioEntradaScreen({ navigation, route }) {
   useLayoutEffect(() => {
     navigation.setOptions({
       title: entry ? formatDayLong(entry.day) : 'Diario',
-      headerRight: mine
-        ? () => (
-            <IconButton
-              icon="pencil-outline"
-              onPress={() => navigation.navigate('EntradaDiario', { entryId: entry.id })}
-              accessibilityLabel="Editar entrada"
-            />
-          )
-        : undefined,
     });
-  }, [navigation, entry, mine]);
+  }, [navigation, entry]);
 
   const onSend = async () => {
     if (!text.trim()) return;
@@ -135,6 +126,7 @@ export default function DiarioEntradaScreen({ navigation, route }) {
         photo={photo}
         time={entryTime(entry)}
         commentCount={comments.length}
+        onDeleted={() => navigation.goBack()}
         onOpenPhoto={() => navigation.navigate('VerArchivo', { fileId: photo.id })}
       />
 
