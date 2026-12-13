@@ -61,6 +61,12 @@ export function commentsByEntry(comments) {
   return out;
 }
 
+// Hora de una entrada como 'HH:MM' (la elegida o la de carga), o null si todavía no tiene.
+export function entryClock(entry) {
+  const t = timeOf(entry);
+  return t === '99:99' ? null : t;
+}
+
 // Texto de la hora de una entrada: la elegida o, en las viejas sin hora, la de carga.
 export function entryTime(entry) {
   const t = timeOf(entry);

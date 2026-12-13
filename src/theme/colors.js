@@ -24,6 +24,13 @@ export const palettes = {
     skeleton: '#E9E3D6',
     // Gráficos: un color por categoría, en el orden de constants/categories (validado para daltonismo).
     chart: ['#0090AD', '#E5992A', '#6B52C2', '#2DA36B', '#3A86E0', '#D85A3F'],
+    // Diario: el fondo del recorrido cambia con la hora (band) y cada momento lleva su ícono (ink).
+    dayparts: {
+      madrugada: { band: '#ECE9F4', ink: '#7A68C4' },
+      manana: { band: '#FCF0D6', ink: '#D08A1E' },
+      tarde: { band: '#F9E3D0', ink: '#D4643A' },
+      noche: { band: '#E0E6F0', ink: '#3E5F9E' },
+    },
   },
   dark: {
     primary: '#6FB7CC',
@@ -41,6 +48,12 @@ export const palettes = {
     heroEnd: '#0F2E38',
     skeleton: '#26323A',
     chart: ['#16A3C0', '#D08A26', '#8C76E0', '#36B178', '#4F95EA', '#E06A4E'],
+    dayparts: {
+      madrugada: { band: '#191B2B', ink: '#A797EC' },
+      manana: { band: '#22231C', ink: '#F0B35A' },
+      tarde: { band: '#2A1F1A', ink: '#EF8A5E' },
+      noche: { band: '#0A0F16', ink: '#7FA2E6' },
+    },
   },
 };
 

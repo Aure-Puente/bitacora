@@ -83,6 +83,7 @@ export function buildTheme(isDark) {
       heroGlassBorder: 'rgba(255,255,255,0.16)',
       skeleton: p.skeleton,
       chart: p.chart,
+      dayparts: p.dayparts,
       elevation: isDark
         ? {
             level0: 'transparent',

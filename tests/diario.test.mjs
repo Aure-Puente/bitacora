@@ -173,3 +173,61 @@ test('las fotos del diario no van al álbum', () => {
   const ids = diaryPhotoIds([{ photoFileId: 'a' }, { photoFileId: null }, {}]);
   assert.deepEqual([...ids], ['a']);
 });
+
+test('recorrido del diario: partes del día y posiciones', async () => {
+  const { dayPart, partChanges, routeLayout, ROUTE } = await import('../src/utils/route.js');
+  assert.equal(dayPart('03:10'), 'madrugada');
+  assert.equal(dayPart('06:00'), 'manana');
+  assert.equal(dayPart('12:30'), 'tarde');
+  assert.equal(dayPart('19:00'), 'noche');
+  assert.equal(dayPart(null), null);
+
+  const groups = [
+    { day: '2027-01-02', number: 1, entries: [{ id: 'a', time: '08:33' }, { id: 'b', time: '09:10' }] },
+    { day: '2027-01-03', number: 2, entries: [{ id: 'c', time: '21:00' }] },
+  ];
+  const r = routeLayout(groups, 400, (e) => e.time);
+  assert.deepEqual(r.items.map((i) => i.type), ['start', 'day', 'stop', 'stop', 'day', 'stop', 'end']);
+  assert.equal(r.height, ROUTE.start + ROUTE.day * 2 + ROUTE.stop * 3 + ROUTE.end);
+  // Las paradas se alternan a los costados del camino.
+  const stops = r.items.filter((i) => i.type === 'stop');
+  assert.deepEqual(stops.map((s) => s.side), ['left', 'right', 'left']);
+  assert.deepEqual(stops.map((s) => s.part), ['manana', 'manana', 'noche']);
+  assert.ok(stops[0].x < 200 && stops[1].x > 200);
+  // Franjas sin huecos de arriba a abajo.
+  r.bands.forEach((b, i) => {
+    if (i) assert.equal(b.top, r.bands[i - 1].bottom);
+  });
+  assert.equal(r.bands[r.bands.length - 1].bottom, r.height);
+  assert.ok(r.path.startsWith('M200 0'));
+  // El cartel de la parte del día aparece al empezar una nueva o un día nuevo.
+  assert.deepEqual([...partChanges(r.items)], [2, 5]);
+});
+
+test('recorrido: días completos, lo que falta y el destino prolijo', async () => {
+  const { routeDays, routeLayout, titleCase, tripFinished } = await import('../src/utils/route.js');
+  assert.equal(titleCase('mar del plata'), 'Mar del Plata');
+  assert.equal(titleCase('  san carlos de bariloche '), 'San Carlos de Bariloche');
+  assert.equal(titleCase('CABA'), 'CABA');
+
+  const trip = ['2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05'];
+  const groups = [{ day: '2027-01-02', number: 1, entries: [{ id: 'a', time: '10:00' }] }];
+  const days = routeDays(groups, trip, '2027-01-03');
+  assert.deepEqual(days.map((d) => [d.number, d.entries.length, d.status]), [
+    [1, 1, 'past'],
+    [2, 0, 'today'],
+    [3, 0, 'future'],
+    [4, 0, 'future'],
+  ]);
+  const r = routeLayout(days, 400, (e) => e.time);
+  // Recorrido hasta hoy (start, día 1, parada, día 2) y punteado el resto.
+  assert.equal(r.reached, 3);
+  assert.ok(r.future && r.future.startsWith(`M200 ${r.items[3].y}`));
+  assert.equal(tripFinished(trip, '2027-01-03'), false);
+  assert.equal(tripFinished(trip, '2027-01-06'), true);
+
+  // Viaje terminado: todo recorrido, sin tramo pendiente.
+  const done = routeLayout(routeDays(groups, trip, '2027-02-01'), 400, (e) => e.time);
+  assert.equal(done.future, null);
+  assert.equal(done.reached, done.items.length - 1);
+});
