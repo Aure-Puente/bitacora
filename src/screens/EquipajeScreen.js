@@ -87,7 +87,7 @@ export default function EquipajeScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { currentTrip, members, membersById } = useTrip();
+  const { currentTrip, appMembers: members, membersById } = useTrip();
   const tripId = currentTrip.id;
   const { items, loading, error } = useChecklist(tripId);
 

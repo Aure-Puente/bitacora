@@ -546,3 +546,29 @@ test('dibujitos del diario según el lugar', async () => {
   assert.equal(placeArt('', 'amenity:pub', 'e1'), null);
   assert.ok(Object.values(THEMES).every((icons) => icons.length === 3));
 });
+
+test('viajeros sin app', async () => {
+  const { cleanGuestName, guestUsage, isGuest, isGuestId, listText } = await import('../src/utils/guests.js');
+  assert.equal(cleanGuestName('  Juan   Pérez  '), 'Juan Pérez');
+  assert.equal(cleanGuestName('x'.repeat(60)).length, 40);
+  assert.ok(isGuestId('g_abc'));
+  assert.ok(!isGuestId('abc'));
+  assert.ok(isGuest({ guest: true }) && !isGuest({}) && !isGuest(null));
+
+  const G = 'g_juan';
+  assert.deepEqual(guestUsage(G, {}), []);
+  assert.deepEqual(guestUsage(G, { expenses: [{ paidBy: 'ana', splitBetween: ['ana', 'beto'] }] }), []);
+  assert.deepEqual(guestUsage(G, { expenses: [{ paidBy: G, splitBetween: ['ana'] }] }), ['gastos']);
+  assert.deepEqual(guestUsage(G, { expenses: [{ paidBy: 'ana', splitBetween: ['ana', G] }] }), ['gastos']);
+  assert.deepEqual(
+    guestUsage(G, {
+      settlements: [{ from: G, to: 'ana' }],
+      plans: [{ creditorId: 'ana', debtors: [{ uid: G }] }],
+      tasks: [{ assigneeIds: [G] }],
+    }),
+    ['pagos', 'cuotas', 'tareas']
+  );
+  assert.equal(listText(['gastos']), 'gastos');
+  assert.equal(listText(['gastos', 'cuotas']), 'gastos y cuotas');
+  assert.equal(listText(['gastos', 'pagos', 'tareas']), 'gastos, pagos y tareas');
+});

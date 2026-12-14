@@ -21,6 +21,11 @@ service cloud.firestore {
       return signedIn() && get(tripPath(tripId)).data.memberIds == [request.auth.uid];
     }
 
+    // Viajeros sin app (los carga alguien del grupo): sus ids están en trips/{id}.guestIds.
+    function guestIdsOf(tripId) {
+      return get(tripPath(tripId)).data.get('guestIds', []);
+    }
+
     // Perfil de usuario: solo el dueño.
     match /users/{uid} {
       allow read, write: if signedIn() && request.auth.uid == uid;
@@ -100,6 +105,14 @@ service cloud.firestore {
           && request.resource.data.albumUrl.size() <= 1010
         )
         ||
+        // ...y sumar o quitar viajeros sin app (ids "g_...", hasta 20)
+        (
+          request.auth.uid in resource.data.memberIds
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guestIds'])
+          && request.resource.data.guestIds is list
+          && request.resource.data.guestIds.size() <= 20
+        )
+        ||
         // ...y definir el presupuesto
         (
           request.auth.uid in resource.data.memberIds
@@ -121,12 +134,35 @@ service cloud.firestore {
 
       // Integrantes (perfil visible dentro del viaje)
       match /members/{memberId} {
+        // Viajero sin app: nombre (y foto opcional), sin cuenta ni avisos.
+        function validGuest(d) {
+          return d.guest == true
+            && d.displayName is string && d.displayName.size() > 0 && d.displayName.size() <= 40
+            && (d.get('photoURL', null) == null || (d.photoURL is string && d.photoURL.size() <= 1000))
+            && (d.get('photoPath', null) == null
+                || (d.photoPath is string && d.photoPath.matches('trips/' + tripId + '/guests/' + memberId + '/[0-9]+[.]jpg')))
+            && d.get('pushTokens', []).size() == 0;
+        }
         allow read: if isMember(tripId);
-        allow create: if signedIn()
-          && request.auth.uid == memberId
-          && request.auth.uid in getAfter(tripPath(tripId)).data.memberIds;
-        allow update: if signedIn() && request.auth.uid == memberId;
-        allow delete: if false;
+        allow create: if signedIn() && (
+          (request.auth.uid == memberId && request.auth.uid in getAfter(tripPath(tripId)).data.memberIds)
+          || (isMember(tripId)
+              && memberId.matches('g_[A-Za-z0-9]{10,40}')
+              && memberId in getAfter(tripPath(tripId)).data.get('guestIds', [])
+              && request.resource.data.createdBy == request.auth.uid
+              && validGuest(request.resource.data))
+        );
+        allow update: if signedIn() && (
+          request.auth.uid == memberId
+          || (isMember(tripId)
+              && resource.data.get('guest', false) == true
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoURL', 'photoPath', 'updatedAt'])
+              && validGuest(request.resource.data))
+        );
+        // Los viajeros sin app se pueden quitar (la app revisa antes que no figuren en nada).
+        allow delete: if isMember(tripId)
+          && resource.data.get('guest', false) == true
+          && !(memberId in getAfter(tripPath(tripId)).data.get('guestIds', []));
       }
 
       // Gastos y pagos para saldar: cualquier integrante
@@ -139,13 +175,22 @@ service cloud.firestore {
 
       // Planes de cuotas (ej: los vuelos que pagó Valentín)
       match /plans/{planId} {
+        // Quien maneja el plan: quien cobra, o quien lo creó si el que cobra no tiene la app.
+        function managesPlan(plan) {
+          return plan.creditorId == request.auth.uid
+            || (plan.creditorId in guestIdsOf(tripId) && plan.createdBy == request.auth.uid);
+        }
+        function planData() {
+          return get(/databases/$(database)/documents/trips/$(tripId)/plans/$(planId)).data;
+        }
+
         allow read: if isMember(tripId);
         allow create: if isMember(tripId) && request.resource.data.createdBy == request.auth.uid;
 
-        // Solo quien cobra puede editarlo, y sin cambiar quién cobra: así un deudor
+        // Solo quien lo maneja puede editarlo, y sin cambiar quién cobra: así un deudor
         // no puede ponerse como acreedor y confirmar sus propias cuotas.
         allow update: if isMember(tripId)
-          && resource.data.creditorId == request.auth.uid
+          && managesPlan(resource.data)
           && request.resource.data.creditorId == resource.data.creditorId
           && request.resource.data.createdBy == resource.data.createdBy;
         allow delete: if isMember(tripId)
@@ -154,20 +199,24 @@ service cloud.firestore {
         match /payments/{paymentId} {
           allow read: if isMember(tripId);
 
-          // El deudor avisa que pagó una cuota: queda "pending"
-          allow create: if isMember(tripId)
-            && request.resource.data.debtorId == request.auth.uid
-            && request.resource.data.status == 'pending';
+          // El deudor avisa que pagó una cuota: queda "pending". Si el deudor no tiene la app,
+          // la registra quien maneja el plan, ya confirmada.
+          allow create: if isMember(tripId) && (
+            (request.resource.data.debtorId == request.auth.uid && request.resource.data.status == 'pending')
+            || (request.resource.data.debtorId in guestIdsOf(tripId)
+                && request.resource.data.status == 'confirmed'
+                && managesPlan(planData()))
+          );
 
-          // Solo quien cobró (creditorId) puede confirmarla
+          // Solo quien maneja el plan puede confirmarla
           allow update: if isMember(tripId)
-            && get(/databases/$(database)/documents/trips/$(tripId)/plans/$(planId)).data.creditorId == request.auth.uid
+            && managesPlan(planData())
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'confirmedAt']);
 
-          // Rechazar (acreedor) o deshacer una pendiente (deudor)
+          // Rechazar (quien maneja el plan) o deshacer una pendiente (deudor)
           allow delete: if isMember(tripId) && (
-            get(/databases/$(database)/documents/trips/$(tripId)/plans/$(planId)).data.creditorId == request.auth.uid
-            || get(/databases/$(database)/documents/trips/$(tripId)/plans/$(planId)).data.createdBy == request.auth.uid
+            managesPlan(planData())
+            || planData().createdBy == request.auth.uid
             || (resource.data.debtorId == request.auth.uid && resource.data.status == 'pending')
           );
         }
@@ -263,9 +312,10 @@ service cloud.firestore {
           return validText(d.title, 200) && d.done is bool
             && d.get('assigneeIds', []) is list && d.get('assigneeIds', []).size() <= 20;
         }
-        // Los responsables tienen que ser del viaje.
+        // Los responsables tienen que ser del viaje (con o sin app).
         function validAssignees(d) {
-          let members = get(tripPath(tripId)).data.memberIds;
+          let trip = get(tripPath(tripId)).data;
+          let members = trip.memberIds.concat(trip.get('guestIds', []));
           return members.hasAll(d.get('assigneeIds', []))
             && (d.get('assigneeId', null) == null || d.assigneeId in members);
         }

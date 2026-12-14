@@ -205,9 +205,11 @@ export function TripProvider({ children }) {
     [trips, currentTripId]
   );
 
-  // members: quienes siguen en el viaje. membersById: todos, así el nombre de quien salió
-  // se sigue viendo en sus gastos, comentarios y entradas del diario.
+  // members: quienes siguen en el viaje, también los viajeros sin app (para gastos, saldos, cuotas
+  // y tareas). appMembers: solo quienes tienen la app (votaciones, equipaje, salir del viaje).
+  // membersById: todos, así el nombre de quien salió se sigue viendo en sus gastos, comentarios y diario.
   const members = useMemo(() => allMembers.filter((m) => !m.leftAt), [allMembers]);
+  const appMembers = useMemo(() => members.filter((m) => !m.guest), [members]);
   const membersById = useMemo(() => {
     const map = {};
     allMembers.forEach((m) => {
@@ -233,6 +235,7 @@ export function TripProvider({ children }) {
       currentTrip,
       currency: (currentTrip && currentTrip.currency) || 'ARS',
       members,
+      appMembers,
       membersById,
       expenses,
       expensesLoading: expensesLoaded !== currentTripId,
@@ -252,6 +255,7 @@ export function TripProvider({ children }) {
       currentTripId,
       currentTrip,
       members,
+      appMembers,
       membersById,
       expenses,
       expensesLoaded,

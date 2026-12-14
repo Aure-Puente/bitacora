@@ -7,7 +7,9 @@ import { useTrip } from '../context/TripContext';
 import { sendPush } from '../services/notificationService';
 import { addPayment, confirmPayment, deletePlan, removePayment, setReminderDay } from '../services/planService';
 import { radius, space } from '../theme/tokens';
+import { toDate } from '../utils/dates';
 import { friendlyError } from '../utils/firebaseErrors';
+import { isGuest } from '../utils/guests';
 import { installmentAmounts, remainingCents } from '../utils/installments';
 import { formatCents, formatMoney } from '../utils/money';
 import { DEFAULT_REMINDER_DAY, paymentConfirmedMessages, paymentReportedMessages } from '../utils/notifications';
@@ -59,7 +61,9 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
   const reminderDay = plan.reminderDay || DEFAULT_REMINDER_DAY;
 
   const iAmCreditor = plan.creditorId === myUid;
-  const canDelete = iAmCreditor || plan.createdBy === myUid;
+  // Si quien cobra no tiene la app, el plan lo maneja quien lo creó (confirma y registra cuotas).
+  const iManage = iAmCreditor || (isGuest(membersById[plan.creditorId]) && plan.createdBy === myUid);
+  const canDelete = iManage || plan.createdBy === myUid;
   const debtors = plan.debtors || [];
   const nameOf = (id) => shortName(membersById[id], id === myUid);
 
@@ -89,9 +93,18 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
     };
   });
   const allDone = stats.length > 0 && stats.every((s) => s.confirmed >= plan.installments);
-  const pendingToConfirm = iAmCreditor ? payments.filter((p) => p.status === 'pending') : [];
+  const pendingToConfirm = iManage ? payments.filter((p) => p.status === 'pending') : [];
   const owedTotal = debtors.reduce((s, d) => s + toCents(d.owed), 0);
   const returned = stats.reduce((s, x) => s + (toCents(x.debtor.owed) - x.remaining), 0);
+
+  // Cuota de alguien sin app: la registra quien maneja el plan, ya confirmada.
+  const onGuestPaid = (debtorId) => run(() => addPayment(tripId, plan.id, debtorId, true));
+  const undoGuestPaid = (debtorId) => {
+    const last = payments
+      .filter((p) => p.debtorId === debtorId && p.status === 'confirmed')
+      .sort((a, b) => sentAt(b) - sentAt(a))[0];
+    if (last) run(() => removePayment(tripId, plan.id, last.id));
+  };
 
   const onPaid = (debtorId) =>
     run(async () => {
@@ -148,7 +161,7 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
           <InfoPill
             icon="bell-ring-outline"
             label={`Aviso el día ${reminderDay}`}
-            onPress={iAmCreditor && !busy ? () => setChoosingDay(true) : undefined}
+            onPress={iManage && !busy ? () => setChoosingDay(true) : undefined}
           />
         </View>
 
@@ -181,8 +194,9 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
         <View style={{ gap: space.sm }}>
           {stats.map(({ debtor, confirmed, pending, next, remaining }) => {
             const isMe = debtor.uid === myUid;
+            const forGuest = !isMe && iManage && isGuest(membersById[debtor.uid]);
             const completed = confirmed >= plan.installments;
-            const canPay = isMe && confirmed + pending.length < plan.installments;
+            const canPay = (isMe || forGuest) && confirmed + pending.length < plan.installments;
             return (
               <View
                 key={debtor.uid}
@@ -234,6 +248,46 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
                   ) : null}
                 </View>
 
+                {forGuest && (canPay || confirmed) ? (
+                  <View style={styles.actions}>
+                    {canPay ? (
+                      <Pressable
+                        onPress={() => onGuestPaid(debtor.uid)}
+                        disabled={busy}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Registrar una cuota de ${nameOf(debtor.uid)}`}
+                        style={({ pressed }) => [
+                          styles.payButton,
+                          { backgroundColor: theme.colors.primary },
+                          pressed || busy ? { opacity: 0.8 } : null,
+                        ]}
+                      >
+                        <Icon source="check" size={18} color={theme.colors.onPrimary} />
+                        <Text variant="labelLarge" style={{ color: theme.colors.onPrimary }}>
+                          Registrar una cuota
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                    {confirmed ? (
+                      <Pressable
+                        onPress={() => undoGuestPaid(debtor.uid)}
+                        disabled={busy}
+                        accessibilityRole="button"
+                        accessibilityLabel="Deshacer la última cuota"
+                        style={({ pressed }) => [
+                          styles.undo,
+                          { borderColor: theme.colors.outlineVariant },
+                          pressed ? { opacity: 0.7 } : null,
+                        ]}
+                      >
+                        <Icon source="undo" size={16} color={theme.colors.onSurfaceVariant} />
+                        <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant }}>
+                          Deshacer
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ) : null}
                 {isMe && (canPay || pending.length) ? (
                   <View style={styles.actions}>
                     {canPay ? (
@@ -346,6 +400,12 @@ export default function PlanCard({ plan, tripId, currency, membersById, myUid })
       />
     </Panel>
   );
+}
+
+// Cuándo se cargó un pago (recién cargado, sin hora del servidor todavía: es el último).
+function sentAt(payment) {
+  const d = toDate(payment.createdAt);
+  return d ? d.getTime() : Number.MAX_SAFE_INTEGER;
 }
 
 const styles = StyleSheet.create({

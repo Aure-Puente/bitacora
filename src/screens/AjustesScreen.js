@@ -5,23 +5,29 @@ import * as Clipboard from 'expo-clipboard';
 import Constants from 'expo-constants';
 
 import CompassRose from '../components/CompassRose';
+import ConfirmDialog from '../components/ConfirmDialog';
+import GuestDialog from '../components/GuestDialog';
 import { useLeaveTrip } from '../components/LeaveTrip';
 import MemberAvatar from '../components/MemberAvatar';
 import NotificationSettings from '../components/NotificationSettings';
 import Panel from '../components/Panel';
 import ScreenContainer from '../components/ScreenContainer';
+import RoundButton from '../components/RoundButton';
 import Row from '../components/SettingsRow';
 import TripIcon from '../components/TripIcon';
 import { useAuth } from '../context/AuthContext';
 import { useDownloads } from '../context/DownloadContext';
 import { useThemeMode } from '../context/ThemeContext';
 import { useTrip } from '../context/TripContext';
+import { deleteGuest, saveGuest } from '../services/guestService';
 import { palettes } from '../theme/colors';
 import { heading } from '../theme/fonts';
 import { radius, space } from '../theme/tokens';
 import { tripColorOf } from '../theme/tripThemes';
 import { formatShortDate, toDate, tripLengthText } from '../utils/dates';
 import { formatSize } from '../utils/files';
+import { friendlyError } from '../utils/firebaseErrors';
+import { MAX_GUESTS } from '../utils/guests';
 
 const MODES = [
   ['system', 'Sistema'],
@@ -66,9 +72,14 @@ export default function AjustesScreen({ navigation }) {
   const theme = useTheme();
   const { user } = useAuth();
   const { mode, setMode } = useThemeMode();
-  const { currentTrip, members } = useTrip();
+  const { currentTrip, members, appMembers } = useTrip();
   const downloads = useDownloads();
   const [snack, setSnack] = useState('');
+  // Viajeros sin app: editing = null (cerrado) | 'new' | el viajero. removing: el que se quita.
+  const [editing, setEditing] = useState(null);
+  const [removing, setRemoving] = useState(null);
+  const [guestBusy, setGuestBusy] = useState(false);
+  const [guestError, setGuestError] = useState('');
   const [askLeave, leaveDialog] = useLeaveTrip({
     onLeft: () => navigation.reset({ index: 0, routes: [{ name: 'Viajes' }] }),
   });
@@ -83,9 +94,11 @@ export default function AjustesScreen({ navigation }) {
   const sameYear = dep && ret && dep.getFullYear() === ret.getFullYear();
   const dates = dep && ret ? `${formatShortDate(dep, sameYear ? dep : undefined)} → ${formatShortDate(ret)}` : '';
   const length = dep && ret ? tripLengthText(dep, ret).split(' · ')[0] : '';
-  // El organizador primero, después yo, después el resto.
+  // El organizador primero, después yo, después el resto (los que no tienen la app, al final).
+  const alone = appMembers.length === 1;
+  const guestCount = members.length - appMembers.length;
   const people = [...members].sort((a, b) => {
-    const rank = (m) => ((m.uid || m.id) === currentTrip.ownerId ? 0 : (m.uid || m.id) === user.uid ? 1 : 2);
+    const rank = (m) => ((m.uid || m.id) === currentTrip.ownerId ? 0 : (m.uid || m.id) === user.uid ? 1 : m.guest ? 3 : 2);
     return rank(a) - rank(b);
   });
   const files = downloads.summary.files;
@@ -99,6 +112,37 @@ export default function AjustesScreen({ navigation }) {
     Share.share({
       message: `Sumate a nuestro viaje "${currentTrip.name}" en Bitácora con el código: ${currentTrip.code}`,
     }).catch(() => {});
+  };
+
+  const openGuest = (guest) => {
+    setGuestError('');
+    setEditing(guest || 'new');
+  };
+
+  const onSaveGuest = async (data) => {
+    setGuestBusy(true);
+    setGuestError('');
+    try {
+      await saveGuest(currentTrip.id, user, data, editing === 'new' ? null : editing);
+      setEditing(null);
+    } catch (e) {
+      setGuestError(friendlyError(e));
+    } finally {
+      setGuestBusy(false);
+    }
+  };
+
+  const onRemoveGuest = async () => {
+    setGuestBusy(true);
+    setGuestError('');
+    try {
+      await deleteGuest(currentTrip.id, removing);
+      setRemoving(null);
+    } catch (e) {
+      setGuestError(friendlyError(e));
+    } finally {
+      setGuestBusy(false);
+    }
   };
 
   const onClearDownloads = () => {
@@ -204,12 +248,26 @@ export default function AjustesScreen({ navigation }) {
                     {m.displayName}
                     {me ? <Text variant="titleSmall" style={{ color: theme.colors.onSurfaceVariant }}> · vos</Text> : null}
                   </Text>
-                  {m.email ? (
+                  {m.email || m.guest ? (
                     <Text variant="bodySmall" numberOfLines={1} style={{ color: theme.colors.onSurfaceVariant }}>
-                      {m.email}
+                      {m.guest ? 'Sin app' : m.email}
                     </Text>
                   ) : null}
                 </View>
+                {m.guest ? (
+                  <View style={styles.tools}>
+                    <RoundButton icon="pencil-outline" label={`Editar a ${m.displayName}`} onPress={() => openGuest(m)} />
+                    <RoundButton
+                      icon="trash-can-outline"
+                      label={`Quitar a ${m.displayName}`}
+                      danger
+                      onPress={() => {
+                        setGuestError('');
+                        setRemoving(m);
+                      }}
+                    />
+                  </View>
+                ) : null}
                 {owner ? (
                   <View style={[styles.badge, { backgroundColor: theme.colors.secondaryContainer }]}>
                     <Icon source="crown-outline" size={14} color={theme.colors.onSecondaryContainer} />
@@ -221,7 +279,7 @@ export default function AjustesScreen({ navigation }) {
               </View>
             );
           })}
-          {members.length === 1 ? (
+          {alone && !guestCount ? (
             <Pressable onPress={shareCode} accessibilityRole="button" style={[styles.invite, { borderColor: theme.colors.outlineVariant }]}>
               <View style={[styles.inviteIcon, { borderColor: theme.colors.primary }]}>
                 <Icon source="account-plus-outline" size={20} color={theme.colors.primary} />
@@ -229,6 +287,25 @@ export default function AjustesScreen({ navigation }) {
               <Text variant="titleSmall" style={{ color: theme.colors.primary }}>
                 Invitar al grupo
               </Text>
+            </Pressable>
+          ) : null}
+          {guestCount < MAX_GUESTS ? (
+            <Pressable
+              onPress={() => openGuest(null)}
+              accessibilityRole="button"
+              style={[styles.invite, { borderColor: theme.colors.outlineVariant }]}
+            >
+              <View style={[styles.inviteIcon, { borderColor: theme.colors.primary }]}>
+                <Icon source="account-plus-outline" size={20} color={theme.colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text variant="titleSmall" style={{ color: theme.colors.primary }}>
+                  Agregar viajero sin app
+                </Text>
+                <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                  Para sumarlo a gastos y tareas
+                </Text>
+              </View>
             </Pressable>
           ) : null}
         </Panel>
@@ -245,9 +322,9 @@ export default function AjustesScreen({ navigation }) {
             />
           ) : null}
           <Row
-            icon={members.length === 1 ? 'delete-outline' : 'exit-run'}
-            title={members.length === 1 ? 'Borrar viaje' : 'Salir del viaje'}
-            description={members.length === 1 ? 'Sos la única persona: se borra todo' : 'Podés volver con el código'}
+            icon={alone ? 'delete-outline' : 'exit-run'}
+            title={alone ? 'Borrar viaje' : 'Salir del viaje'}
+            description={alone ? 'Sos la única persona con la app: se borra todo' : 'Podés volver con el código'}
             danger
             last
             onPress={() => askLeave(currentTrip)}
@@ -335,6 +412,30 @@ export default function AjustesScreen({ navigation }) {
         </View>
       </ScreenContainer>
       {leaveDialog}
+      <GuestDialog
+        visible={!!editing}
+        guest={editing === 'new' ? null : editing}
+        busy={guestBusy}
+        error={guestError}
+        onSave={onSaveGuest}
+        onDismiss={() => setEditing(null)}
+      />
+      <ConfirmDialog
+        visible={!!removing}
+        title={removing ? `¿Quitar a ${removing.displayName}?` : ''}
+        message="Deja de aparecer en el viaje."
+        leading={removing ? <MemberAvatar member={removing} size={48} /> : null}
+        confirmLabel="Quitar"
+        busy={guestBusy}
+        onConfirm={onRemoveGuest}
+        onDismiss={() => setRemoving(null)}
+      >
+        {guestError ? (
+          <Text variant="bodySmall" style={{ color: theme.colors.error }}>
+            {guestError}
+          </Text>
+        ) : null}
+      </ConfirmDialog>
       <Snackbar visible={!!snack} onDismiss={() => setSnack('')} duration={1800}>
         {snack}
       </Snackbar>
@@ -360,6 +461,7 @@ const styles = StyleSheet.create({
   codeChar: { fontFamily: heading, fontSize: 26 },
   codeActions: { flexDirection: 'row', gap: space.sm },
   member: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
+  tools: { flexDirection: 'row', gap: space.sm },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: space.sm, paddingVertical: 3, borderRadius: radius.pill },
   invite: {
     flexDirection: 'row',

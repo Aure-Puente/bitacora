@@ -35,11 +35,13 @@ export function setReminderDay(tripId, planId, reminderDay) {
 }
 
 // El deudor avisa "pagué una cuota": queda pendiente hasta que el acreedor confirme.
-export function addPayment(tripId, planId, debtorId) {
+// Si el deudor no tiene la app, la registra directamente quien cobra (ya confirmada).
+export function addPayment(tripId, planId, debtorId, confirmed = false) {
   return addDoc(collection(db, 'trips', tripId, 'plans', planId, 'payments'), {
     debtorId,
-    status: 'pending',
+    status: confirmed ? 'confirmed' : 'pending',
     createdAt: serverTimestamp(),
+    ...(confirmed ? { confirmedAt: serverTimestamp() } : {}),
   });
 }
 

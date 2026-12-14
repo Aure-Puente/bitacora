@@ -97,6 +97,10 @@ async function deleteWholeTrip(trip, uid) {
     await removeObject(d.data().thumbPath);
     await removeObject(d.data().path);
   }
+  // Fotos de los viajeros sin app.
+  for (const d of await docsOf(col(trip.id, 'members'))) {
+    await removeObject(d.data().photoPath);
+  }
   // Audios y videos del diario (no están en files).
   for (const d of await docsOf(col(trip.id, 'journal'))) {
     await removeObject(d.data().audioPath);

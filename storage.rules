@@ -53,6 +53,17 @@ service firebase.storage {
       allow delete: if isMe(uid);
     }
 
+    // Foto de un viajero sin app: la sube y la cambia cualquiera del viaje.
+    match /trips/{tripId}/guests/{guestId}/{name} {
+      allow get: if isMember(tripId);
+      allow create: if isMember(tripId)
+        && request.resource.contentType == 'image/jpeg'
+        && request.resource.size > 0
+        && request.resource.size <= 1024 * 1024
+        && name.matches('[0-9]+[.]jpg');
+      allow delete: if isMember(tripId) || isLastMember(tripId);
+    }
+
     // Fotos de perfil: las ve cualquiera con sesión; cada uno cambia solo la suya.
     match /avatars/{uid}/{name} {
       allow get: if signedIn();

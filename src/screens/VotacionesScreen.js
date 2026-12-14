@@ -16,7 +16,7 @@ export default function VotacionesScreen({ navigation }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { currentTrip, members, membersById } = useTrip();
+  const { currentTrip, appMembers: members, membersById } = useTrip();
   const { polls, loading, error } = usePolls(currentTrip.id);
   const { activities } = useActivities(currentTrip.id);
 
