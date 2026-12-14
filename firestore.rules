@@ -345,6 +345,8 @@ service cloud.firestore {
             && (d.get('time', null) == null
                 || (d.time is string && d.time.matches('([01][0-9]|2[0-3]):[0-5][0-9]')))
             && d.get('place', '') is string && d.get('place', '').size() <= 120
+            // Tipo de lugar de OpenStreetMap (ej. 'amenity:pub'), si se eligió de la lista de cercanos.
+            && (d.get('placeKind', null) == null || (d.placeKind is string && d.placeKind.size() <= 60))
             && d.text is string && d.text.size() <= 2000
             && (d.photoFileId == null || d.photoFileId is string)
             && validAudio(d)
@@ -390,7 +392,7 @@ service cloud.firestore {
           validReaction()
           || (resource.data.authorId == request.auth.uid
               && request.resource.data.diff(resource.data).affectedKeys()
-                   .hasOnly(['day', 'time', 'place', 'text', 'photoFileId', 'audioPath', 'audioDuration',
+                   .hasOnly(['day', 'time', 'place', 'placeKind', 'text', 'photoFileId', 'audioPath', 'audioDuration',
                              'videoPath', 'videoThumbPath', 'videoDuration', 'videoAspect', 'updatedAt'])
               && validEntry(request.resource.data))
         );

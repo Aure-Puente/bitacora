@@ -1,6 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Button, FAB, useTheme } from 'react-native-paper';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import CompassRose from '../components/CompassRose';
@@ -44,6 +45,23 @@ export default function DiarioScreen({ navigation }) {
   };
   const filesById = useMemo(() => Object.fromEntries(files.map((f) => [f.id, f])), [files]);
 
+  // Al entrar durante el viaje, se acomoda en lo último que pasó (con algo de contexto arriba).
+  // Una sola vez: al volver de una entrada queda donde estaba. Si el viaje terminó, arranca desde la salida.
+  const scrollRef = useRef(null);
+  const scrolled = useRef(false);
+  const reduced = useReducedMotion();
+  const [viewport, setViewport] = useState(0);
+  const onFocusY = useCallback(
+    (y) => {
+      if (scrolled.current || !viewport || trip.finished) return;
+      const target = Math.max(0, y - viewport * 0.4);
+      if (target < 40) return;
+      scrolled.current = true;
+      setTimeout(() => scrollRef.current && scrollRef.current.scrollTo({ y: target, animated: !reduced }), 350);
+    },
+    [viewport, trip.finished, reduced]
+  );
+
   const write = () => navigation.navigate('EntradaDiario');
   const open = (entry) => navigation.navigate('DiarioEntrada', { entryId: entry.id });
 
@@ -74,7 +92,11 @@ export default function DiarioScreen({ navigation }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 96 + insets.bottom }}>
+      <ScrollView
+        ref={scrollRef}
+        onLayout={(e) => setViewport(e.nativeEvent.layout.height)}
+        contentContainerStyle={{ paddingBottom: 96 + insets.bottom }}
+      >
         <JournalRoute
           days={route}
           width={width}
@@ -85,6 +107,7 @@ export default function DiarioScreen({ navigation }) {
           membersById={membersById}
           onOpen={open}
           onWrite={write}
+          onFocusY={onFocusY}
         />
       </ScrollView>
       <FAB

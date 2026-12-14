@@ -52,11 +52,12 @@ export function removeJournalPhoto(tripId, file) {
 // Crea o edita una entrada del diario. Todo es opcional, pero tiene que haber texto, foto o audio.
 // photoFileId: la foto (kind 'diario'). audio: { path, duration (ms) } o null.
 // video: { path, thumbPath, duration (ms), aspect } o null. Foto o video, y el video no lleva audio aparte.
-export async function saveJournalEntry(tripId, user, { day, time, place, text, photoFileId, audio, video }, id) {
+export async function saveJournalEntry(tripId, user, { day, time, place, placeKind, text, photoFileId, audio, video }, id) {
   const data = {
     day,
     time: time || null,
     place: (place || '').trim(),
+    placeKind: place && placeKind ? String(placeKind).slice(0, 60) : null,
     text: (text || '').trim(),
     photoFileId: photoFileId || null,
     audioPath: audio ? audio.path : null,

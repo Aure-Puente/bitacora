@@ -199,7 +199,7 @@ test('recorrido del diario: partes del día y posiciones', async () => {
     if (i) assert.equal(b.top, r.bands[i - 1].bottom);
   });
   assert.equal(r.bands[r.bands.length - 1].bottom, r.height);
-  assert.ok(r.path.startsWith('M200 0'));
+  assert.ok(r.path.startsWith(`M200 ${ROUTE.start / 2}`));
   // El cartel de la parte del día aparece al empezar una nueva o un día nuevo.
   assert.deepEqual([...partChanges(r.items)], [2, 5]);
 });
@@ -213,16 +213,17 @@ test('recorrido: días completos, lo que falta y el destino prolijo', async () =
   const trip = ['2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05'];
   const groups = [{ day: '2027-01-02', number: 1, entries: [{ id: 'a', time: '10:00' }] }];
   const days = routeDays(groups, trip, '2027-01-03');
+  // Los días que faltan (y están vacíos) no aparecen: el camino crece con lo que pasa.
   assert.deepEqual(days.map((d) => [d.number, d.entries.length, d.status]), [
     [1, 1, 'past'],
     [2, 0, 'today'],
-    [3, 0, 'future'],
-    [4, 0, 'future'],
   ]);
   const r = routeLayout(days, 400, (e) => e.time);
-  // Recorrido hasta hoy (start, día 1, parada, día 2) y punteado el resto.
-  assert.equal(r.reached, 3);
-  assert.ok(r.future && r.future.startsWith(`M200 ${r.items[3].y}`));
+  assert.equal(r.future, null);
+  assert.equal(r.reached, r.items.length - 1);
+  // Un día futuro que ya tiene un momento sí aparece.
+  const ahead = routeDays([...groups, { day: '2027-01-05', number: 4, entries: [{ id: 'z', time: '09:00' }] }], trip, '2027-01-03');
+  assert.deepEqual(ahead.map((d) => d.number), [1, 2, 4]);
   assert.equal(tripFinished(trip, '2027-01-03'), false);
   assert.equal(tripFinished(trip, '2027-01-06'), true);
 

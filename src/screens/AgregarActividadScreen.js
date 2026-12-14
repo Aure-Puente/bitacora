@@ -3,6 +3,7 @@ import { Alert, StyleSheet, View } from 'react-native';
 import { Button, Icon, Text, TextInput, useTheme } from 'react-native-paper';
 import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 
+import PlaceField from '../components/PlaceField';
 import CollectionState from '../components/CollectionState';
 import ConfirmDialog from '../components/ConfirmDialog';
 import DayStrip from '../components/DayStrip';
@@ -23,6 +24,7 @@ import { activityAddedMessages } from '../utils/notifications';
 import { radius, space, textArea } from '../theme/tokens';
 import { friendlyError } from '../utils/firebaseErrors';
 import { insertOrder, normalizeUrl, tripDays } from '../utils/itinerary';
+import { placeMapsUrl } from '../utils/places';
 
 const NO_DAY = 'ideas';
 
@@ -199,14 +201,17 @@ function ActivityForm({ navigation, params, existing, activities }) {
 
       {/* Dónde */}
       <FormSection icon="map-marker-outline" title="Dónde">
-        <TextInput
+        <PlaceField
           label="Lugar (opcional)"
-          mode="outlined"
           value={place}
           onChangeText={setPlace}
           placeholder="Ej: Parque General San Martín"
           maxLength={200}
           outlineStyle={outline}
+          onPick={(p) => {
+            // Si eligió un lugar de la lista y no había link, se arma uno que apunta justo ahí.
+            if (!(mapsUrl || '').trim()) setMapsUrl(placeMapsUrl(p));
+          }}
         />
         <TextInput
           label="Link de Maps (opcional)"

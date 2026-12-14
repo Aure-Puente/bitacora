@@ -478,3 +478,71 @@ test('tripTransport: elegido, vuelo de Reservas o neutro', () => {
   assert.ok(isTransport('tren'));
   assert.ok(!isTransport(null));
 });
+
+test('lugares cercanos: consulta, lectura, distancias y dirección', async () => {
+  const { distanceMeters, formatDistance, photonUrl, parsePlaces, placeMapsUrl, shortAddress } = await import('../src/utils/places.js');
+  const url = photonUrl(-38.0055, -57.5426, 0.5);
+  assert.ok(url.startsWith('https://photon.komoot.io/reverse?lat=-38.005500&lon=-57.542600&limit=25&radius=0.5'));
+  assert.ok(url.includes('osm_tag=amenity%3Abar&osm_tag=amenity%3Apub'));
+
+  const origin = { lat: -38.0055, lon: -57.5426 };
+  const near = distanceMeters(origin, { lat: -38.0057, lon: -57.5426 });
+  assert.ok(near > 20 && near < 25);
+  assert.equal(formatDistance(3), '10 m');
+  assert.equal(formatDistance(184), '180 m');
+  assert.equal(formatDistance(1234), '1,2 km');
+
+  const feature = (id, lat, lon, name, key, value) => ({
+    geometry: { coordinates: [lon, lat] },
+    properties: { osm_type: 'N', osm_id: id, name, osm_key: key, osm_value: value },
+  });
+  const json = {
+    features: [
+      feature(1, -38.0065, -57.5426, 'Plaza Mitre', 'place', 'square'),
+      feature(2, -38.0057, -57.5426, 'Antares', 'amenity', 'pub'),
+      feature(3, -38.0058, -57.5427, 'antares', 'amenity', 'bar'),
+      feature(4, -38.0056, -57.5426, undefined, 'amenity', 'bench'),
+    ],
+  };
+  const places = parsePlaces(json, origin);
+  assert.deepEqual(places.map((p) => [p.name, p.label]), [['Antares', 'Cervecería'], ['Plaza Mitre', 'Plaza']]);
+  assert.equal(places[0].kind, 'amenity:pub');
+  assert.equal(placeMapsUrl(places[0]), 'https://www.google.com/maps/search/?api=1&query=-38.005700,-57.542600');
+  assert.equal(shortAddress({ street: 'Av. Colón', streetNumber: '1200', city: 'Mar del Plata' }), 'Av. Colón 1200, Mar del Plata');
+  assert.equal(shortAddress(null), '');
+});
+
+test('dibujitos del diario según el lugar', async () => {
+  const { normalizePlace, placeArt, themeOfText, THEMES, TRAVEL } = await import('../src/utils/placeArt.js');
+  assert.equal(normalizePlace('Pizzería Güerrín!'), ' pizzeria guerrin ');
+  const theme = (t) => themeOfText(t);
+  assert.equal(theme('Pizzería Güerrín'), 'pizza');
+  assert.equal(theme('Cervecería Antares'), 'cerveza');
+  assert.equal(theme('Antares'), 'cerveza');
+  assert.equal(theme('Bar Británico'), 'bar');
+  assert.equal(theme('Barrio Chino'), 'sushi');
+  assert.equal(theme('Barrio Norte'), 'ciudad');
+  assert.equal(theme('Estación de servicio YPF'), 'nafta');
+  assert.equal(theme('Estación Retiro'), 'tren');
+  assert.equal(theme('Terminal de ómnibus'), 'micro');
+  assert.equal(theme('Termas de Río Hondo'), 'termas');
+  assert.equal(theme('Cerro Catedral'), 'montana');
+  assert.equal(theme('Catedral de La Plata'), 'iglesia');
+  assert.equal(theme('Parque de diversiones'), 'diversiones');
+  assert.equal(theme('Plaza Hotel'), 'hotel');
+  assert.equal(theme('Viñedo Los Andes'), 'vino');
+  assert.equal(theme('Ruta 40'), 'ruta');
+  assert.equal(theme('Av. Colón 1200, Mar del Plata'), 'ciudad');
+  assert.equal(theme('Disco'), 'super');
+  assert.equal(theme('Lo de Juan'), null);
+
+  // Sin palabra clave: el tipo de OSM, después si parece dirección, y si no, de viaje.
+  assert.deepEqual(placeArt('Loretta', 'amenity:cafe', 'e1'), { theme: 'cafe', icons: THEMES.cafe });
+  assert.equal(placeArt('San Martín 450', null, 'e1').theme, 'ciudad');
+  const travel = placeArt('Lo de Juan', null, 'e1');
+  assert.equal(travel.theme, 'viaje');
+  assert.ok(TRAVEL.includes(travel.icons));
+  assert.deepEqual(placeArt('Lo de Juan', null, 'e1'), travel);
+  assert.equal(placeArt('', 'amenity:pub', 'e1'), null);
+  assert.ok(Object.values(THEMES).every((icons) => icons.length === 3));
+});

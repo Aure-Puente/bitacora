@@ -50,6 +50,13 @@
       ],
       "@react-native-firebase/app",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Bitácora usa tu ubicación para sugerirte lugares cercanos cuando cargás dónde están.",
+          "isAndroidForegroundServiceEnabled": false
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {

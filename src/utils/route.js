@@ -20,7 +20,7 @@ export function dayPart(clock) {
 }
 
 // Alto de cada tipo de fila del recorrido (empty: un día sin momentos, más chico).
-export const ROUTE = { start: 84, day: 92, empty: 64, stop: 164, end: 136 };
+export const ROUTE = { start: 104, day: 92, empty: 64, stop: 164, end: 136 };
 
 // "mar del plata" -> "Mar del Plata" (las palabras cortas del medio quedan en minúscula).
 const SMALL = new Set(['de', 'del', 'la', 'las', 'los', 'el', 'y', 'e', 'en', 'a']);
@@ -39,21 +39,24 @@ export function titleCase(text) {
     .join(' ');
 }
 
-// Todos los días del viaje (con o sin momentos) más los días fuera del viaje que tengan alguno.
+// Los días del viaje hasta hoy (con o sin momentos) más cualquier otro día que tenga alguno.
+// Los que todavía no llegaron y están vacíos no se muestran: el camino crece con lo que pasa.
 // groups: de groupByDay. today: 'AAAA-MM-DD'. Cada día: { day, number, entries, status: 'past' | 'today' | 'future' }.
 export function routeDays(groups, tripDays, today) {
   const byDay = Object.fromEntries(groups.map((g) => [g.day, g]));
   const all = [...new Set([...tripDays, ...groups.map((g) => g.day)])].sort();
-  return all.map((day) => {
-    const g = byDay[day];
-    const index = tripDays.indexOf(day);
-    return {
-      day,
-      number: index >= 0 ? index + 1 : null,
-      entries: g ? g.entries : [],
-      status: day < today ? 'past' : day === today ? 'today' : 'future',
-    };
-  });
+  return all
+    .map((day) => {
+      const g = byDay[day];
+      const index = tripDays.indexOf(day);
+      return {
+        day,
+        number: index >= 0 ? index + 1 : null,
+        entries: g ? g.entries : [],
+        status: day < today ? 'past' : day === today ? 'today' : 'future',
+      };
+    })
+    .filter((d) => d.status !== 'future' || d.entries.length);
 }
 
 // El viaje ya terminó: hoy es después del último día.
@@ -108,7 +111,7 @@ export function routeLayout(groups, width, clockOf, sizes = ROUTE) {
     }
     return d;
   };
-  const path = `M${items[0].x} 0 L${items[0].x} ${items[0].y}${curves(0, last)}`;
+  const path = `M${items[0].x} ${items[0].y}${curves(0, last)}`;
   const future = last < items.length - 1 ? `M${items[last].x} ${items[last].y}${curves(last, items.length - 1)}` : null;
 
   const bands = items.map((item, i) => ({

@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, View } from 're
 import { Button, Icon, ProgressBar, Text, TextInput, useTheme } from 'react-native-paper';
 import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 
+import PlaceField from '../components/PlaceField';
 import AudioRecorderField from '../components/AudioRecorderField';
 import CollectionState from '../components/CollectionState';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -79,6 +80,7 @@ function EntryForm({ navigation, existing, initialDay }) {
   const [day, setDay] = useState((existing ? existing.day : initialDay) || (days.includes(today) ? today : days[0]));
   const [time, setTime] = useState(existing ? existing.time || null : nowTime());
   const [place, setPlace] = useState(existing ? existing.place || '' : '');
+  const [placeKind, setPlaceKind] = useState(existing ? existing.placeKind || null : null);
   const [text, setText] = useState(existing ? existing.text : '');
   const [photoFileId, setPhotoFileId] = useState(existing ? existing.photoFileId : null);
   const [picked, setPicked] = useState(null);
@@ -138,6 +140,7 @@ function EntryForm({ navigation, existing, initialDay }) {
         day,
         time,
         place,
+        placeKind,
         text,
         photoFileId: fileId,
         audio: savedAudio,
@@ -448,15 +451,16 @@ function EntryForm({ navigation, existing, initialDay }) {
 
       {/* Dónde y cuándo */}
       <FormSection icon="map-marker-outline" title="Dónde y cuándo">
-        <TextInput
+        <PlaceField
           label="¿Dónde están? (opcional)"
           placeholder="Ej.: Café de la plaza, Playa Brava"
-          mode="outlined"
           value={place}
-          onChangeText={setPlace}
+          onChangeText={(v) => {
+            setPlace(v);
+            setPlaceKind(null);
+          }}
+          onPick={(p) => setPlaceKind(p.kind || null)}
           maxLength={120}
-          left={<TextInput.Icon icon="map-marker-outline" />}
-          outlineStyle={{ borderRadius: radius.md }}
         />
         <View style={styles.days}>
           <DayStrip days={days} value={day} onChange={setDay} />

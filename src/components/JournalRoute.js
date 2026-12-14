@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { LinearGradient as LinearGradientView } from 'expo-linear-gradient';
 import { Icon, Text, useTheme } from 'react-native-paper';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import Animated, {
@@ -18,6 +19,7 @@ import { gutter, radius, space } from '../theme/tokens';
 import { mix } from '../utils/color';
 import { formatDayLong } from '../utils/itinerary';
 import { entryClock, formatClip, reactionSummary } from '../utils/journal';
+import { placeArt } from '../utils/placeArt';
 import { DAYPARTS, partChanges, routeLayout } from '../utils/route';
 import CompassRose from './CompassRose';
 import MemberAvatar from './MemberAvatar';
@@ -29,9 +31,15 @@ const GAP = 12; // entre la miniatura y su texto
 // Recorrido del diario: un camino que baja serpenteando con cada momento como una parada en
 // miniatura. El fondo cambia según la hora (madrugada, mañana, tarde, noche). Al tocar una parada
 // se abre la entrada completa (onOpen).
-// days: de routeDays (todos los días del viaje). trip: { destination, transportIcon, tripIcon, finished }.
-export default function JournalRoute({ days, width, trip, filesById, commentsOf, uid, membersById, onOpen, onWrite }) {
+// days: de routeDays. trip: { destination, transportIcon, tripIcon, finished }.
+// onFocusY(y): dónde está lo último del recorrido (para que la pantalla se acomode ahí al entrar).
+export default function JournalRoute({ days, width, trip, filesById, commentsOf, uid, membersById, onOpen, onWrite, onFocusY }) {
   const layout = useMemo(() => routeLayout(days, width, entryClock), [days, width]);
+  // Lo último del recorrido: la última parada o el cartel de hoy (lo anterior al final).
+  const focusY = layout.items.length > 1 ? layout.items[layout.items.length - 2].y : 0;
+  useEffect(() => {
+    if (onFocusY) onFocusY(focusY);
+  }, [focusY, onFocusY]);
   const changes = useMemo(() => partChanges(layout.items), [layout]);
   const moments = days.reduce((n, d) => n + d.entries.length, 0);
   const tripDays = days.filter((d) => d.number).length;
@@ -152,7 +160,8 @@ function RouteBackground({ layout, width }) {
 }
 
 // El ícono del viaje (montaña, copa, playa…) repetido muy suave por los costados, como paisaje.
-// Va en las filas de los días y en algunas paradas, del lado libre y sin pisar el ícono del sol o la luna.
+// Va en las filas de los días y en algunas paradas, del lado libre y sin pisar el ícono del sol o la luna
+// (ni en las paradas con lugar, que ya tienen sus propios dibujitos).
 function TripMarks({ layout, width, icon, changes }) {
   const theme = useTheme();
   if (!icon) return null;
@@ -165,7 +174,7 @@ function TripMarks({ layout, width, icon, changes }) {
       if (i % 2 === 1) return;
       const right = (i / 2) % 2 === 0;
       marks.push({ key: `t${i}`, top: item.y - 16, [right ? 'right' : 'left']: 14 + (i % 3) * 6, size: 34, rotate: right ? 10 : -10 });
-    } else if (item.type === 'stop' && i % 3 === 0 && !changes.has(i)) {
+    } else if (item.type === 'stop' && i % 3 === 0 && !changes.has(i) && !item.entry.place) {
       const left = item.side === 'left';
       marks.push({ key: `t${i}`, top: top + item.h - 44, [left ? 'left' : 'right']: 12, size: 28, rotate: left ? -8 : 8 });
     }
@@ -181,17 +190,23 @@ function TripMarks({ layout, width, icon, changes }) {
   );
 }
 
+// El comienzo del viaje: el camino arranca acá. Medallón con el transporte (anillo ámbar) y a dónde
+// van, en una tarjeta compacta pero distinta a los carteles de los días.
 function StartSign({ destination, icon }) {
   const theme = useTheme();
   return (
-    <View style={[styles.sign, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
-      <View style={[styles.signIcon, { backgroundColor: theme.colors.primary }]}>
-        <Icon source={icon || 'flag-variant'} size={16} color={theme.colors.onPrimary} />
+    <View style={[styles.startCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.secondary }]}>
+      <View style={[styles.medalRing, { borderColor: theme.colors.secondary }]}>
+        <LinearGradientView colors={[theme.colors.heroStart, theme.colors.heroEnd]} style={styles.medal}>
+          <Icon source={icon || 'flag-variant'} size={22} color={theme.colors.onHero} />
+        </LinearGradientView>
       </View>
-      <View>
-        <Text variant="titleSmall">Salida</Text>
+      <View style={{ flexShrink: 1 }}>
+        <Text variant="titleMedium" style={{ fontFamily: fonts.extrabold }}>
+          Salida
+        </Text>
         {destination ? (
-          <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }} numberOfLines={1}>
+          <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }} numberOfLines={1}>
             Rumbo a {destination}
           </Text>
         ) : null}
@@ -201,15 +216,20 @@ function StartSign({ destination, icon }) {
 }
 
 // Anillo que late alrededor del día de hoy: "estás acá".
-function Pulse({ color }) {
+function Pulse({ color, size = 32, reach = 0.9 }) {
   const reduced = useReducedMotion();
   const t = useSharedValue(0);
   useEffect(() => {
     if (!reduced) t.value = withRepeat(withTiming(1, { duration: 1600, easing: Easing.out(Easing.quad) }), -1, false);
   }, [reduced, t]);
-  const style = useAnimatedStyle(() => ({ opacity: 0.55 * (1 - t.value), transform: [{ scale: 1 + t.value * 0.9 }] }));
+  const style = useAnimatedStyle(() => ({ opacity: 0.55 * (1 - t.value), transform: [{ scale: 1 + t.value * reach }] }));
   if (reduced) return null;
-  return <Animated.View pointerEvents="none" style={[styles.pulse, { backgroundColor: color }, style]} />;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[styles.pulse, { width: size, height: size, borderRadius: size / 2, backgroundColor: color }, style]}
+    />
+  );
 }
 
 // Cartel de cada día. Con momentos: grande. Sin momentos: chico y apagado. Si todavía no llegó,
@@ -335,9 +355,11 @@ function RouteStop({ item, top, width, showPart, photo, comments, uid, author, o
   const name = entry.authorId === uid ? 'Vos' : (author && author.displayName) || 'Alguien';
   const snippet = entry.text || kindText(entry);
   const meta = [info ? info.label : null, clock ? `${clock} hs` : 'Recién'].filter(Boolean).join(' · ');
+  const art = placeArt(entry.place, entry.placeKind, entry.id);
 
   return (
     <View style={[styles.row, { top, height: item.h }]} pointerEvents="box-none">
+      {art ? <PlaceArt icons={art.icons} item={item} width={width} color={tone ? tone.ink : theme.colors.primary} /> : null}
       {/* Ícono grande y muy suave al borde cuando empieza otra parte del día. */}
       {showPart && info ? (
         <View
@@ -428,6 +450,32 @@ function RouteStop({ item, top, width, showPart, photo, comments, uid, author, o
   );
 }
 
+// Dibujitos del lugar (pizzas, chops, montañas…) muy suaves alrededor de la parada, del lado del
+// borde para no pisar el camino ni el texto: uno arriba, uno al costado y uno abajo.
+function PlaceArt({ icons, item, width, color }) {
+  const theme = useTheme();
+  const left = item.side === 'left';
+  const outer = left ? item.x : width - item.x; // del borde de la pantalla al centro de la parada
+  const edge = outer - NODE / 2; // espacio libre entre el borde y la miniatura
+  const spots = [
+    { size: 26, top: 12, offset: edge - 10, rotate: -12 },
+    { size: 30, top: item.h / 2 - 15, offset: Math.max(4, (edge - 30) / 2), rotate: 8 },
+    { size: 22, top: item.h - 40, offset: edge - 4, rotate: 14 },
+  ];
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: theme.dark ? 0.38 : 0.32 }]}>
+      {spots.map(({ size, top, offset, rotate }, k) => (
+        <View
+          key={k}
+          style={[styles.mark, { top, [left ? 'left' : 'right']: offset, transform: [{ rotate: `${left ? -rotate : rotate}deg` }] }]}
+        >
+          <Icon source={icons[k]} size={size} color={color} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function Counter({ icon, value }) {
   const theme = useTheme();
   return (
@@ -456,13 +504,26 @@ const styles = StyleSheet.create({
   signIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   dayNumber: { fontFamily: fonts.extrabold, fontSize: 15 },
   end: { alignItems: 'center' },
+  medalRing: { width: 54, height: 54, borderRadius: 27, borderWidth: 2.5, padding: 2.5 },
+  medal: { flex: 1, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  startCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingLeft: 6,
+    paddingRight: space.xl,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    elevation: 3,
+  },
   small: { paddingVertical: 4, paddingLeft: 4, paddingRight: space.md, elevation: 0 },
   dashed: { borderStyle: 'dashed', borderWidth: 1 },
   smallIcon: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   smallNumber: { fontFamily: fonts.bold, fontSize: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   today: { paddingHorizontal: 7, height: 18, borderRadius: radius.pill, justifyContent: 'center' },
-  pulse: { position: 'absolute', width: 32, height: 32, borderRadius: 16 },
+  pulse: { position: 'absolute' },
   mark: { position: 'absolute' },
   placeRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 },
   endRose: {
